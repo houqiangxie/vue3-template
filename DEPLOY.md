@@ -87,6 +87,9 @@ location /app/ {
 location /bpm/ {
     try_files $uri $uri/ /bpm/index.html;
 }
+location /three/ {
+    try_files $uri $uri/ /three/index.html;
+}
 location /api/ {
     proxy_pass http://127.0.0.1:8080;
 }

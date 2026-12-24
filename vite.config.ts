@@ -22,14 +22,15 @@ function resolveFlag(value: string | undefined) {
   return value === 'true' || value === '1';
 }
 
-/** MPA 入口选择：VITE_APPS=main,app,bpm（web 可写 main/web） */
+/** MPA 入口选择：VITE_APPS=main,app,bpm,three（web 可写 main/web） */
 function resolveAppInputs() {
   const all = {
     main: resolve(root, 'index.html'),
     app: resolve(root, 'app/index.html'),
     bpm: resolve(root, 'bpm/index.html'),
+    three: resolve(root, 'three/index.html'),
   } as const;
-  const raw = (process.env.VITE_APPS || 'main,app,bpm')
+  const raw = (process.env.VITE_APPS || 'main,app,bpm,three')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean)
@@ -265,6 +266,13 @@ export default ({ command, mode }: ConfigEnv) => {
               return 'file-viewer'
             if (id.includes('bpmn-js') || id.includes('diagram-js') || id.includes('camunda-bpmn'))
               return 'bpmn'
+            if (
+              id.includes('node_modules/three')
+              || id.includes('node_modules\\three')
+              || id.includes('three/examples')
+            ) {
+              return 'three-vendor'
+            }
             // Electron desktop shell does not ship the App (MPA) entry; skip vant split.
             if (!isElectron && (id.includes('/vant/') || id.includes('\\vant\\')))
               return 'vant'

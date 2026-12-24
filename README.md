@@ -1,6 +1,6 @@
 # Vue3 Template
 
-基于 Vue 3 + Vite + Naive UI 的中后台前端模板，支持 **Web 管理端**、**App 端（MPA）** 与 **Electron 桌面端**。内置动态路由/权限、CRUD 组合式封装、iframe 嵌入同步，以及可切换的本地 Mock。
+基于 Vue 3 + Vite + Naive UI 的中后台前端模板，支持 **Web 管理端**、**App 端（MPA）**、**BPM**、**Three.js 模型预览** 与 **Electron 桌面端**。内置动态路由/权限、CRUD 组合式封装、iframe 嵌入同步，以及可切换的本地 Mock。
 
 ## 技术栈
 
@@ -10,6 +10,7 @@
 | 框架  | Vue 3、Vue Router、Pinia                             |
 | 构建  | Vite 8、TypeScript、UnoCSS、Sass                      |
 | UI  | Naive UI（Web）、Vant（App）                            |
+| 3D  | Three.js（模型预览 MPA）                                 |
 | 桌面  | Electron + electron-updater                        |
 | 其它  | unplugin-auto-import / components、file-viewer、vue-i18n（可选） |
 
@@ -27,6 +28,7 @@ pnpm dev
 # Web：http://localhost:90/
 # App：http://localhost:90/app/
 # BPM：http://localhost:90/bpm/
+# Three：http://localhost:90/three/
 ```
 
 Mock 模式下任意账号密码均可登录；`admin` 拥有全部权限。
@@ -75,6 +77,7 @@ cp .env.example .env.dev.local
 ├── index.html              # Web 端入口
 ├── app/index.html          # App 端入口
 ├── bpm/index.html          # BPM 流程设计独立入口（简易 + BPMN）
+├── three/index.html        # Three.js 模型预览独立入口
 ├── electron/               # Electron 主进程 / preload / 托盘 / 更新
 ├── mock/                   # 本地 Mock（Vite 中间件）
 ├── public/
@@ -85,15 +88,16 @@ cp .env.example .env.dev.local
 │   ├── api/bpm/            # 流程 API（芋道协议兼容）
 │   ├── components/bpm/     # BPM 业务组件（DictTag 等）
 │   ├── components/common/  # CommonForm / SearchPanel / CommonTable / CommonModal
+│   ├── components/three/   # Model3DViewer 通用 3D 模型引擎
 │   ├── components/SimpleProcessDesigner/  # 简易流程设计器
 │   ├── components/bpmnProcessDesigner/      # BPMN 设计器（画布 bpmn-js）
 │   ├── hooks/              # usePageList / useCrud / useIframeHost|Child …
 │   ├── layout/             # Web 布局（侧栏、TagsView、主题）
-│   ├── pages/              # 多入口启动（web.ts / app.ts / bpm.ts）
+│   ├── pages/              # 多入口启动（web.ts / app.ts / bpm.ts / three.ts）
 │   ├── router/             # 路由 + 动态路由 / 权限守卫
 │   ├── store/              # Pinia（含 iframe 面包屑覆盖）
 │   ├── utils/iframeBridge/ # postMessage 协议与路径工具
-│   └── views/              # web / app / bpm 页面
+│   └── views/              # web / app / bpm / three 页面
 └── vite.config.ts
 ```
 
@@ -103,23 +107,24 @@ cp .env.example .env.dev.local
 
 
 
-### 三端 MPA
+### 多端 MPA
 
 - Web：`index.html` → `src/pages/web.ts`，Naive UI + 后台布局（`layout/index.vue` + 项目配置）
 - App：`app/index.html` → `src/pages/app.ts`，仅作 H5 预留（`layout/AppLayout.vue` 轻量壳，不兼容后台布局配置）
 - BPM：`bpm/index.html` → `src/pages/bpm.ts`，流程设计独立站（简易设计器 + BPMN），直接使用 **Naive UI** 与项目通用组件（`CommonTable` / `CommonModal` / `SearchPanel` / `usePageList`）
+- Three：`three/index.html` → `src/pages/three.ts`，Three.js 模型预览独立站（`Model3DViewer` 通用引擎：加载 / 相机 / 灯光 / 动画 / 点击拾取）
 - 公共启动逻辑在 `src/pages/createBootstrap.ts`
-- 入口选择：`VITE_APPS=main,app,bpm`（`web` 等价 `main`）
+- 入口选择：`VITE_APPS=main,app,bpm,three`（`web` 等价 `main`）
 
 | 命令 | 说明 |
 | --- | --- |
-| `pnpm dev` | 三端一起开发 |
-| `pnpm dev:web` / `dev:app` / `dev:bpm` | 只启对应入口 |
-| `pnpm build` | 三端一起打包到 `dist/` |
-| `pnpm build:web` / `build:app` / `build:bpm` | 只打对应端（合并拷到线上即可） |
+| `pnpm dev` | 各端一起开发 |
+| `pnpm dev:web` / `dev:app` / `dev:bpm` / `dev:three` | 只启对应入口 |
+| `pnpm build` | 各端一起打包到 `dist/` |
+| `pnpm build:web` / `build:app` / `build:bpm` / `build:three` | 只打对应端（合并拷到线上即可） |
 | `VITE_EMPTY_OUTDIR` | `.env.build` 中默认 `true` 清空 `dist`；改 `false` 则不清空，可连续单端打进同一 `dist` |
 
-开发访问：`http://localhost:90/bpm/`（简易 `/bpm/simple`，BPMN `/bpm/bpmn`）
+开发访问：`http://localhost:90/bpm/`（简易 `/bpm/simple`，BPMN `/bpm/bpmn`），Three：`http://localhost:90/three/`
 
 
 
