@@ -26,6 +26,8 @@ function compileBody(args: string[], body: string | undefined): ((...a: unknown[
   if (!src)
     return undefined
   try {
+    // 设计器动态事件：按约定从函数体字符串编译 handler
+    // eslint-disable-next-line no-new-func -- intentional compile of designer event body
     return new Function(...args, src) as (...a: unknown[]) => unknown
   }
   catch {
