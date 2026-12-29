@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import * as AntdIcons from '@vicons/antd'
 import { NIcon, NInput, NPopover } from 'naive-ui'
+import {
+  getCachedAntdIcon,
+  loadAntdIcon,
+  loadAntdIconNames,
+} from './iconSelect/antdIconLoaders'
 
 const props = withDefaults(defineProps<{
   disabled?: boolean
@@ -17,24 +21,77 @@ const props = withDefaults(defineProps<{
 
 const value = defineModel<string>('value', { default: '' })
 
-const iconMap = AntdIcons as Record<string, Component>
-const iconNames = Object.keys(iconMap).filter(name => /^[A-Z]/.test(name)).sort()
-
 const show = ref(false)
 const keyword = ref('')
+const loadingIcons = ref(false)
+const iconNames = ref<string[]>([])
+const resolved = reactive<Record<string, Component>>({})
 
 const filteredIcons = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   if (!q)
-    return iconNames
-  return iconNames.filter(name => name.toLowerCase().includes(q))
+    return iconNames.value
+  return iconNames.value.filter(name => name.toLowerCase().includes(q))
 })
+
+/** 面板内窗口化渲染，滚动再扩 */
+const visibleLimit = ref(96)
+const visibleIcons = computed(() => filteredIcons.value.slice(0, visibleLimit.value))
 
 const CurrentIcon = computed(() => {
   if (!value.value)
     return null
-  return iconMap[value.value] ?? null
+  return resolved[value.value] ?? getCachedAntdIcon(value.value)
 })
+
+async function ensureNames() {
+  if (iconNames.value.length)
+    return
+  loadingIcons.value = true
+  try {
+    iconNames.value = await loadAntdIconNames()
+  }
+  finally {
+    loadingIcons.value = false
+  }
+}
+
+async function ensureIcons(names: string[]) {
+  const pending = names.filter(n => !resolved[n] && !getCachedAntdIcon(n))
+  if (!pending.length)
+    return
+  await Promise.all(pending.map(async (name) => {
+    const comp = await loadAntdIcon(name)
+    if (comp)
+      resolved[name] = comp
+  }))
+}
+
+watch(show, async (open) => {
+  if (!open)
+    return
+  visibleLimit.value = 96
+  await ensureNames()
+  await ensureIcons(visibleIcons.value)
+  if (value.value)
+    await ensureIcons([value.value])
+})
+
+watch(visibleIcons, (names) => {
+  if (show.value)
+    void ensureIcons(names)
+})
+
+watch(value, (name) => {
+  if (name)
+    void ensureIcons([name])
+}, { immediate: true })
+
+function onPanelScroll(e: Event) {
+  const el = e.target as HTMLElement
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40)
+    visibleLimit.value = Math.min(filteredIcons.value.length, visibleLimit.value + 96)
+}
 
 function selectIcon(name: string) {
   value.value = name
@@ -90,10 +147,11 @@ const interactive = computed(() => !props.disabled && !props.readonly)
         size="small"
         placeholder="搜索图标名称"
         class="mb-2"
+        @update:value="visibleLimit = 96"
       />
-      <div class="icon-select-panel__grid">
+      <div class="icon-select-panel__grid" @scroll.passive="onPanelScroll">
         <button
-          v-for="name in filteredIcons"
+          v-for="name in visibleIcons"
           :key="name"
           type="button"
           class="icon-select-panel__item"
@@ -101,9 +159,17 @@ const interactive = computed(() => !props.disabled && !props.readonly)
           :title="name"
           @click="selectIcon(name)"
         >
-          <NIcon :size="20" :component="iconMap[name]" />
+          <NIcon
+            v-if="resolved[name] || getCachedAntdIcon(name)"
+            :size="20"
+            :component="resolved[name] || getCachedAntdIcon(name)!"
+          />
+          <span v-else class="icon-select-panel__dot" />
         </button>
-        <div v-if="!filteredIcons.length" class="icon-select-panel__empty">
+        <div v-if="loadingIcons && !iconNames.length" class="icon-select-panel__empty">
+          加载图标…
+        </div>
+        <div v-else-if="!filteredIcons.length" class="icon-select-panel__empty">
           无匹配图标
         </div>
       </div>
@@ -197,11 +263,18 @@ const interactive = computed(() => !props.disabled && !props.readonly)
     }
   }
 
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--n-border-color, #e0e0e6);
+  }
+
   &__empty {
     grid-column: 1 / -1;
     text-align: center;
     color: #999;
-    padding: 24px 0;
+    padding: 16px 0;
     font-size: 13px;
   }
 }

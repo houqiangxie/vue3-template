@@ -1,48 +1,32 @@
 <script setup lang="tsx">
 import type { Component, VNode } from 'vue'
 import type { FormItemRule } from 'naive-ui'
+import { formFieldComponents } from '@/components/common/formFieldComponents'
+import { resolveFieldComponentName } from '@/components/common/table/fieldAliases'
 import {
   ARRAY_VALUE_COMPONENTS,
   DISPLAY_ONLY_COMPONENTS,
   resolveComponentDefaultValue,
   toFormConfig,
   type FieldBind,
+  type FieldComponentName,
   type FormConfigItem,
   type HiddenValue,
-  type NaiveComponentName,
   type UnifiedFieldConfig,
   type VisibleValue,
 } from './table/fieldSchema'
 import {
-  NAutoComplete,
   NCheckbox,
   NCheckboxGroup,
-  NColorPicker,
   NConfigProvider,
-  NDatePicker,
-  NCascader,
-  NDynamicInput,
-  NDynamicTags,
   NEllipsis,
   NFormItem,
   NGrid,
   NGridItem,
-  NInput,
-  NInputNumber,
-  NInputOtp,
-  NMention,
   NRadio,
   NRadioButton,
   NRadioGroup,
-  NRate,
-  NSelect,
-  NSlider,
-  NSwitch,
-  NTimePicker,
-  NTransfer,
-  NTreeSelect,
   NTooltip,
-  NUpload,
   useThemeVars,
 } from 'naive-ui'
 
@@ -50,7 +34,7 @@ export type {
   FieldBind,
   FormConfigItem,
   HiddenValue,
-  NaiveComponentName,
+  FieldComponentName as NaiveComponentName,
   VisibleValue,
 }
 /** @deprecated 请使用 FormConfigItem */
@@ -136,32 +120,6 @@ const THEME_OVERRIDES = {
   Input: { borderDisabled: 'none' },
 }
 
-const NAIVE_COMPONENTS: Record<string, Component> = {
-  NInput,
-  NSelect,
-  NDatePicker,
-  NTimePicker,
-  NUpload,
-  NInputNumber,
-  NDynamicInput,
-  NDynamicTags,
-  NSwitch,
-  NCheckboxGroup,
-  NRadioGroup,
-  NRadio,
-  NRadioButton,
-  NCheckbox,
-  NTransfer,
-  NCascader,
-  NTreeSelect,
-  NSlider,
-  NColorPicker,
-  NRate,
-  NAutoComplete,
-  NMention,
-  NInputOtp,
-}
-
 const CUSTOM_COMPONENTS: Record<string, Component> = {
   file: defineAsyncComponent(() => import('@/components/common/UploadFile.vue')),
   UploadFile: defineAsyncComponent(() => import('@/components/common/UploadFile.vue')),
@@ -179,11 +137,17 @@ const CUSTOM_COMPONENTS: Record<string, Component> = {
 }
 
 const COMPONENTS_WITH_CLEARABLE = new Set([
+  'Input', 'Select', 'DatePicker', 'TimePicker', 'InputNumber', 'Cascader', 'TreeSelect',
+  'AutoComplete', 'Mention', 'ColorPicker',
   'NInput', 'NSelect', 'NDatePicker', 'NTimePicker', 'NInputNumber', 'NCascader', 'NTreeSelect',
   'NAutoComplete', 'NMention', 'NColorPicker', 'DeptSelect', 'IconSelect',
 ])
 
-const COMPONENTS_WITH_TYPE = new Set(['NInput'])
+const COMPONENTS_WITH_TYPE = new Set(['Input', 'NInput'])
+
+const DATE_COMPONENTS = new Set(['DatePicker', 'TimePicker', 'NDatePicker', 'NTimePicker'])
+
+const fallbackInput = () => formFieldComponents.NInput ?? formFieldComponents.Input
 
 const BIND_META_KEYS = new Set([
   'required', 'hidden', 'visible', 'hiddenClear', 'notValidate', 'defaultValue', 'message', 'label', 'title',
@@ -196,7 +160,7 @@ const warnedPaths = new Set<string>()
 const hiddenStateMap = new Map<string, boolean>()
 
 const componentMap = computed(() => ({
-  ...NAIVE_COMPONENTS,
+  ...formFieldComponents,
   ...CUSTOM_COMPONENTS,
   ...props.components,
 }))
@@ -256,7 +220,8 @@ function resolveSlot(item: FormConfigItem, index?: number) {
 }
 
 function resolveComponentName(item: FormConfigItem, index?: number): string {
-  return resolveArrayValue(item.component, index, 'NInput')!
+  const raw = resolveArrayValue(item.component, index, 'NInput')!
+  return resolveFieldComponentName(raw) || raw
 }
 
 function resolveFieldKey(item: FormConfigItem, index?: number): string {
@@ -342,12 +307,13 @@ function clearFieldValue(fieldKey: string, item: FormConfigItem, index?: number)
   const bind = resolveBind(item, index)
   const dateSuffix = bind.dateValueSuffix ?? 'value'
 
-  if (componentName === 'NDatePicker') {
+  const name = resolveFieldComponentName(componentName) || componentName
+  if (name === 'DatePicker' || componentName === 'NDatePicker') {
     delete model[fieldKey]
     delete model[`${fieldKey}${dateSuffix}`]
     return
   }
-  if (ARRAY_VALUE_COMPONENTS.has(componentName)) {
+  if (ARRAY_VALUE_COMPONENTS.has(name) || ARRAY_VALUE_COMPONENTS.has(componentName)) {
     model[fieldKey] = []
     return
   }
@@ -384,7 +350,9 @@ watch(
 )
 
 function resolveComponent(componentName: string): Component {
-  const component = componentMap.value[componentName]
+  const map = componentMap.value
+  const component = map[componentName]
+    ?? map[resolveFieldComponentName(componentName)]
   if (component)
     return component
 
@@ -392,7 +360,7 @@ function resolveComponent(componentName: string): Component {
     warnedComponents.add(componentName)
     console.warn(`[CommonForm] 未知组件 "${componentName}"，已回退为 NInput`)
   }
-  return NInput
+  return fallbackInput()
 }
 
 function warnDuplicatePath(path: string) {
@@ -444,13 +412,14 @@ function resolveControlState(bind: FieldBind) {
 
 function inferFieldType(item: FormConfigItem, value: unknown, componentName: string): FormItemRule['type'] {
   const bind = resolveBind(item)
+  const name = resolveFieldComponentName(componentName) || componentName
   if (bind.multiple)
     return 'array'
-  switch (componentName) {
-    case 'NDynamicInput':
-    case 'NDynamicTags':
-    case 'NCheckboxGroup':
-    case 'NTransfer':
+  switch (name) {
+    case 'DynamicInput':
+    case 'DynamicTags':
+    case 'CheckboxGroup':
+    case 'Transfer':
     case 'UploadFile':
     case 'file':
     case 'FormTable':
@@ -459,9 +428,9 @@ function inferFieldType(item: FormConfigItem, value: unknown, componentName: str
       return bind.multiple === false ? 'string' : 'array'
     case 'DeptSelect':
       return bind.multiple ? 'array' : 'number'
-    case 'NRate':
-    case 'NInputNumber':
-    case 'NSlider':
+    case 'Rate':
+    case 'InputNumber':
+    case 'Slider':
       return 'number'
     default:
       return typeof value === 'number' ? 'number' : 'string'
@@ -680,11 +649,12 @@ function renderGroupControl(
 }
 
 function resolveGroupType(componentName: string, bind: FieldBind): 'Checkbox' | 'Radio' | 'RadioButton' | null {
-  if (componentName === 'Checkbox' || componentName === 'NCheckboxGroup')
+  const name = resolveFieldComponentName(componentName) || componentName
+  if (name === 'Checkbox' || name === 'CheckboxGroup')
     return 'Checkbox'
-  if (componentName === 'RadioButton' || bind.button)
+  if (name === 'RadioButton' || bind.button)
     return 'RadioButton'
-  if (componentName === 'Radio' || componentName === 'NRadioGroup')
+  if (name === 'Radio' || name === 'RadioGroup')
     return 'Radio'
   return null
 }
@@ -721,7 +691,7 @@ function renderFieldControl(item: FormConfigItem, index?: number) {
     ...(componentName === 'DeptSelect' ? { mode: 'select' } : {}),
   }
 
-  if (componentName === 'NDatePicker' || componentName === 'NTimePicker') {
+  if (DATE_COMPONENTS.has(componentName)) {
     return (
       <Component
         {...commonProps}

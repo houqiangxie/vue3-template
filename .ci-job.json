@@ -1,0 +1,124 @@
+﻿{
+    "id":  159106317312,
+    "run_id":  51484926820,
+    "workflow_name":  "CI",
+    "head_branch":  "master",
+    "run_url":  "https://api.github.com/repos/houqiangxie/vue3-template/actions/runs/51484926820",
+    "run_attempt":  1,
+    "node_id":  "CR_kwDOHhD6_88AAAAlC3m8AA",
+    "head_sha":  "4002e3187406297bbd04986614cac7cba63af217",
+    "url":  "https://api.github.com/repos/houqiangxie/vue3-template/actions/jobs/159106317312",
+    "html_url":  "https://github.com/houqiangxie/vue3-template/actions/runs/51484926820/job/159106317312",
+    "status":  "completed",
+    "conclusion":  "failure",
+    "created_at":  "2026-12-24T01:43:11Z",
+    "started_at":  "2026-12-24T01:43:13Z",
+    "completed_at":  "2026-12-24T01:43:51Z",
+    "name":  "check",
+    "steps":  [
+                  {
+                      "name":  "Set up job",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  1,
+                      "started_at":  "2026-12-24T01:43:14Z",
+                      "completed_at":  "2026-12-24T01:43:16Z"
+                  },
+                  {
+                      "name":  "Run actions/checkout@v5",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  2,
+                      "started_at":  "2026-12-24T01:43:16Z",
+                      "completed_at":  "2026-12-24T01:43:17Z"
+                  },
+                  {
+                      "name":  "Run pnpm/action-setup@v6",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  3,
+                      "started_at":  "2026-12-24T01:43:17Z",
+                      "completed_at":  "2026-12-24T01:43:23Z"
+                  },
+                  {
+                      "name":  "Run actions/setup-node@v5",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  4,
+                      "started_at":  "2026-12-24T01:43:23Z",
+                      "completed_at":  "2026-12-24T01:43:24Z"
+                  },
+                  {
+                      "name":  "Install",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  5,
+                      "started_at":  "2026-12-24T01:43:24Z",
+                      "completed_at":  "2026-12-24T01:43:38Z"
+                  },
+                  {
+                      "name":  "Lint",
+                      "status":  "completed",
+                      "conclusion":  "failure",
+                      "number":  6,
+                      "started_at":  "2026-12-24T01:43:38Z",
+                      "completed_at":  "2026-12-24T01:43:48Z"
+                  },
+                  {
+                      "name":  "Typecheck",
+                      "status":  "completed",
+                      "conclusion":  "skipped",
+                      "number":  7,
+                      "started_at":  "2026-12-24T01:43:48Z",
+                      "completed_at":  "2026-12-24T01:43:48Z"
+                  },
+                  {
+                      "name":  "Build",
+                      "status":  "completed",
+                      "conclusion":  "skipped",
+                      "number":  8,
+                      "started_at":  "2026-12-24T01:43:48Z",
+                      "completed_at":  "2026-12-24T01:43:48Z"
+                  },
+                  {
+                      "name":  "Post Run actions/setup-node@v5",
+                      "status":  "completed",
+                      "conclusion":  "skipped",
+                      "number":  14,
+                      "started_at":  "2026-12-24T01:43:48Z",
+                      "completed_at":  "2026-12-24T01:43:48Z"
+                  },
+                  {
+                      "name":  "Post Run pnpm/action-setup@v6",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  15,
+                      "started_at":  "2026-12-24T01:43:48Z",
+                      "completed_at":  "2026-12-24T01:43:49Z"
+                  },
+                  {
+                      "name":  "Post Run actions/checkout@v5",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  16,
+                      "started_at":  "2026-12-24T01:43:49Z",
+                      "completed_at":  "2026-12-24T01:43:49Z"
+                  },
+                  {
+                      "name":  "Complete job",
+                      "status":  "completed",
+                      "conclusion":  "success",
+                      "number":  17,
+                      "started_at":  "2026-12-24T01:43:49Z",
+                      "completed_at":  "2026-12-24T01:43:49Z"
+                  }
+              ],
+    "check_run_url":  "https://api.github.com/repos/houqiangxie/vue3-template/check-runs/159106317312",
+    "labels":  [
+                   "ubuntu-24.04"
+               ],
+    "runner_id":  1000000021,
+    "runner_name":  "GitHub Actions 1000000021",
+    "runner_group_id":  0,
+    "runner_group_name":  "GitHub Actions"
+}

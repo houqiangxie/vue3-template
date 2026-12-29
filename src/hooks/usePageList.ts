@@ -77,6 +77,8 @@ export function usePageList<T extends Record<string, unknown> = Record<string, u
   const total = ref(0)
   /** immediate 时初始即为 loading，避免首屏空状态闪烁 */
   const loading = ref(immediate)
+  /** 递增序号：只应用最后一次请求结果，避免快翻页/搜索竞态 */
+  let fetchSeq = 0
 
   function resolveQuery() {
     const model = { ...searchModel.value }
@@ -84,15 +86,19 @@ export function usePageList<T extends Record<string, unknown> = Record<string, u
   }
 
   async function fetchList() {
+    const seq = ++fetchSeq
     loading.value = true
     try {
       const { rows, total: count } = await fetcher(resolveQuery())
+      if (seq !== fetchSeq)
+        return
       tableData.value = rows
       total.value = count
       onFetched?.()
     }
     finally {
-      loading.value = false
+      if (seq === fetchSeq)
+        loading.value = false
     }
   }
 

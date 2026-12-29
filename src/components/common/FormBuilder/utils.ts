@@ -1,4 +1,5 @@
 import type { NaiveComponentName, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
+import { resolveFieldComponentName } from '@/components/common/table/fieldAliases'
 import type { BuilderField } from './types'
 
 export function createUid() {
@@ -9,51 +10,55 @@ export function resolveFieldKey(field: UnifiedFieldConfig) {
   return typeof field.key === 'string' ? field.key : field.key[0]
 }
 
+function asNeutral(component?: NaiveComponentName | string) {
+  return resolveFieldComponentName(component) || String(component || '')
+}
+
 export function resolveComponentLabel(field: BuilderField) {
-  const comp = field.component
+  const comp = asNeutral(field.component)
   const bind = Array.isArray(field.bind) ? field.bind[0] : field.bind
-  if (comp === 'NRadioGroup' && bind?.button)
-    return 'NRadioButton'
-  return String(comp || 'NInput')
+  if (comp === 'RadioGroup' && bind?.button)
+    return 'RadioButton'
+  return String(field.component || 'NInput')
 }
 
 export function needsOptions(component?: NaiveComponentName | string) {
-  return ['NSelect', 'NRadioGroup', 'NCheckboxGroup', 'NTransfer', 'NAutoComplete', 'NMention'].includes(String(component))
+  return ['Select', 'RadioGroup', 'CheckboxGroup', 'Transfer', 'AutoComplete', 'Mention'].includes(asNeutral(component))
 }
 
 export function needsTreeOptions(component?: NaiveComponentName | string) {
-  return ['NCascader', 'NTreeSelect'].includes(String(component))
+  return ['Cascader', 'TreeSelect'].includes(asNeutral(component))
 }
 
 export function supportsMultiple(component?: NaiveComponentName | string) {
-  return ['NSelect', 'NCascader', 'NTreeSelect', 'UserSelect', 'DeptSelect', 'NUpload'].includes(String(component))
+  return ['Select', 'Cascader', 'TreeSelect', 'UserSelect', 'DeptSelect', 'Upload'].includes(asNeutral(component))
 }
 
 /** 公共属性区「多选」：排除已在 ComponentBindExtras 中单独管理的组件 */
 export function supportsCommonMultiple(component?: NaiveComponentName | string) {
-  const name = String(component)
-  return supportsMultiple(name) && name !== 'UserSelect' && name !== 'NUpload'
+  const name = asNeutral(component)
+  return supportsMultiple(name) && name !== 'UserSelect' && name !== 'Upload'
 }
 
 export function supportsFilterable(component?: NaiveComponentName | string) {
-  return ['NSelect', 'NCascader', 'NTreeSelect', 'DeptSelect', 'NTransfer'].includes(String(component))
+  return ['Select', 'Cascader', 'TreeSelect', 'DeptSelect', 'Transfer'].includes(asNeutral(component))
 }
 
 export function supportsClearable(component?: NaiveComponentName | string) {
   return [
-    'NInput',
-    'NInputNumber',
-    'NSelect',
-    'NCascader',
-    'NTreeSelect',
+    'Input',
+    'InputNumber',
+    'Select',
+    'Cascader',
+    'TreeSelect',
     'DeptSelect',
-    'NAutoComplete',
-    'NMention',
-    'NDatePicker',
-    'NTimePicker',
-    'NColorPicker',
+    'AutoComplete',
+    'Mention',
+    'DatePicker',
+    'TimePicker',
+    'ColorPicker',
     'IconSelect',
-  ].includes(String(component))
+  ].includes(asNeutral(component))
 }
 
 export function extractModelRefs(expr: string): string[] {

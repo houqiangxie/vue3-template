@@ -11,35 +11,17 @@ import {
   watch,
 } from 'vue'
 import {
-  NAutoComplete,
   NButton,
-  NCascader,
-  NCheckboxGroup,
-  NColorPicker,
-  NDatePicker,
-  NDynamicInput,
-  NDynamicTags,
   NForm,
   NFormItem,
   NFormItemGi,
   NGrid,
   NIcon,
-  NInput,
-  NInputNumber,
-  NInputOtp,
-  NMention,
-  NRadioGroup,
-  NRate,
-  NSelect,
-  NSlider,
-  NSwitch,
-  NTimePicker,
-  NTransfer,
-  NTreeSelect,
-  NUpload,
   useMessage,
   useThemeVars,
 } from 'naive-ui'
+import { formFieldComponents } from '@/components/common/formFieldComponents'
+import { resolveFieldComponentName } from '@/components/common/table/fieldAliases'
 import { ChevronDownOutline, ChevronUpOutline, RefreshOutline, SearchOutline } from '@vicons/ionicons5'
 import { useSqlSearchLabels } from '@/components/common/SqlSearch/labels'
 import { useSearchPanelCollapse } from '@/hooks/useSearchPanelCollapse'
@@ -55,26 +37,7 @@ interface SqlSearchExpose {
 }
 
 const SEARCH_COMPONENTS: Record<string, Component> = {
-  NInput,
-  NSelect,
-  NDatePicker,
-  NTimePicker,
-  NInputNumber,
-  NCascader,
-  NTreeSelect,
-  NSwitch,
-  NRadioGroup,
-  NCheckboxGroup,
-  NTransfer,
-  NSlider,
-  NColorPicker,
-  NRate,
-  NAutoComplete,
-  NMention,
-  NInputOtp,
-  NDynamicInput,
-  NDynamicTags,
-  NUpload,
+  ...formFieldComponents,
   SqlSearch: defineAsyncComponent(() => import('@/components/common/SqlSearch/index.vue')),
   DeptSelect: defineAsyncComponent(() => import('@/components/common/DeptSelect.vue')),
   UserSelect: defineAsyncComponent(() => import('@/components/common/UserSelect.vue')),
@@ -86,9 +49,15 @@ const SEARCH_COMPONENTS: Record<string, Component> = {
 }
 
 const COMPONENTS_WITH_CLEARABLE = new Set([
+  'Input', 'Select', 'DatePicker', 'TimePicker', 'InputNumber', 'Cascader', 'TreeSelect',
+  'AutoComplete', 'Mention', 'ColorPicker',
   'NInput', 'NSelect', 'NDatePicker', 'NTimePicker', 'NInputNumber', 'NCascader', 'NTreeSelect',
   'NAutoComplete', 'NMention', 'NColorPicker', 'DeptSelect', 'IconSelect',
 ])
+
+const DATE_COMPONENTS = new Set(['DatePicker', 'TimePicker', 'NDatePicker', 'NTimePicker'])
+
+const fallbackInput = () => formFieldComponents.NInput ?? formFieldComponents.Input
 
 const warnedComponents = new Set<string>()
 
@@ -266,7 +235,8 @@ function resolveBind(item: SearchConfigItem, index?: number): FieldBind {
 }
 
 function resolveComponentName(item: SearchConfigItem, index?: number): string {
-  return resolveArrayValue(item.component, index, 'NInput')!
+  const raw = resolveArrayValue(item.component, index, 'NInput')!
+  return resolveFieldComponentName(raw) || raw
 }
 
 function resolveType(item: SearchConfigItem, index?: number): string {
@@ -313,14 +283,16 @@ function hasCustomRender(item: SearchConfigItem, bind: FieldBind) {
 }
 
 function resolveComponent(componentName: string): Component {
-  const component = componentMap.value[componentName]
+  const map = componentMap.value
+  const component = map[componentName]
+    ?? map[resolveFieldComponentName(componentName)]
   if (component)
     return component
   if (import.meta.env.DEV && !warnedComponents.has(componentName)) {
     warnedComponents.add(componentName)
     console.warn(`[SearchPanel] 未知组件 "${componentName}"，已回退为 NInput`)
   }
-  return NInput
+  return fallbackInput()
 }
 
 function renderControlSlots(
@@ -350,7 +322,7 @@ function renderFieldControl(item: SearchConfigItem, index?: number) {
 
   const commonProps = {
     class: 'w-full',
-    ...(componentName === 'NInput' ? { type: resolveType(item, index) } : {}),
+    ...(componentName === 'Input' || componentName === 'NInput' ? { type: resolveType(item, index) } : {}),
     options: resolveOptions(item, index),
     ...(COMPONENTS_WITH_CLEARABLE.has(componentName) ? { clearable: true } : {}),
     ...pickControlBind(bind),
@@ -358,7 +330,7 @@ function renderFieldControl(item: SearchConfigItem, index?: number) {
     ...(componentName === 'DeptSelect' ? { mode: 'select' } : {}),
   }
 
-  if (componentName === 'NDatePicker' || componentName === 'NTimePicker') {
+  if (DATE_COMPONENTS.has(componentName)) {
     return (
       <Component
         {...commonProps}

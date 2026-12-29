@@ -3,6 +3,11 @@ import type { DataTableColumns, FormItemRule } from 'naive-ui'
 import { NTag } from 'naive-ui'
 import { h } from 'vue'
 import { createDefaultSqlSearchValue } from '@/components/common/SqlSearch/utils'
+import {
+  resolveFieldComponentName,
+  type FieldComponentName,
+  type NeutralFieldComponentName,
+} from '@/components/common/table/fieldAliases'
 import TableAction from './TableAction.vue'
 import type { TableActionsResolver } from './types'
 
@@ -15,19 +20,18 @@ export type HiddenValue = boolean | ((model: Record<string, unknown>) => boolean
 /** visible 与 hidden 等价，visible: false 即隐藏 */
 export type VisibleValue = HiddenValue
 
-export type NaiveComponentName =
-  | 'NInput' | 'NSelect' | 'NDatePicker' | 'NTimePicker' | 'NUpload' | 'NInputNumber'
-  | 'NDynamicInput' | 'NDynamicTags' | 'NSwitch' | 'NCheckboxGroup' | 'NRadioGroup'
-  | 'NRadio' | 'NRadioButton' | 'NCheckbox' | 'NTransfer' | 'NCascader'
-  | 'NTreeSelect' | 'NSlider' | 'NColorPicker' | 'NRate'
-  | 'NAutoComplete' | 'NMention' | 'NInputOtp'
-  | 'Checkbox' | 'Radio' | 'RadioButton'
-  | 'Editor' | 'IconSelect' | 'UserSelect' | 'DeptSelect'
-  | 'CronInput' | 'SqlSearch' | 'UploadFile' | 'ImageCropper' | 'file'
-  | 'FormDivider' | 'FormAlert' | 'FormHtml' | 'FormTable'
+/** @deprecated 使用 FieldComponentName；含中性名与遗留 N* */
+export type NaiveComponentName = FieldComponentName
 
-/** 表单值为数组的组件（无显式 defaultValue 时使用 []） */
+export type { FieldComponentName, NeutralFieldComponentName }
+export { resolveFieldComponentName }
+
+/** 表单值为数组的组件（无显式 defaultValue 时使用 []；含中性名与遗留 N*） */
 export const ARRAY_VALUE_COMPONENTS = new Set<string>([
+  'DynamicInput',
+  'DynamicTags',
+  'CheckboxGroup',
+  'Transfer',
   'NDynamicInput',
   'NDynamicTags',
   'NCheckboxGroup',
@@ -50,10 +54,11 @@ export const DISPLAY_ONLY_COMPONENTS = new Set<string>([
 ])
 
 export function resolveComponentDefaultValue(
-  component?: NaiveComponentName | string | Array<NaiveComponentName | string>,
+  component?: FieldComponentName | string | Array<FieldComponentName | string>,
 ): unknown | undefined {
-  const name = Array.isArray(component) ? String(component[0]) : String(component || '')
-  if (ARRAY_VALUE_COMPONENTS.has(name))
+  const raw = Array.isArray(component) ? String(component[0]) : String(component || '')
+  const name = resolveFieldComponentName(raw) || raw
+  if (ARRAY_VALUE_COMPONENTS.has(name) || ARRAY_VALUE_COMPONENTS.has(raw))
     return []
   if (name === 'SqlSearch')
     return createDefaultSqlSearchValue()

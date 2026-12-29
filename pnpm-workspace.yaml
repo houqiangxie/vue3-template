@@ -12,3 +12,4 @@ allowBuilds:
 overrides:
   js-yaml: '>=4.3.1'
   postcss: '>=8.5.23'
+  http-cache-semantics: '>=4.3.0'
