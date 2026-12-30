@@ -24,7 +24,7 @@
             v-hasPermi="'system:user:remove'"
             type="error"
             secondary
-            :disabled="!checkedUserIds.length"
+            :disabled="!checkedIds.length"
             @click="handleBatchDelete"
           >
             删除
@@ -50,7 +50,7 @@
         show-index
         selectable
         col-setting-key="system-user"
-        v-model:checked-row-keys="checkedUserIds"
+        v-model:checked-row-keys="checkedIds"
         :filter-checked-keys="(keys) => keys.map(Number).filter(id => id !== 1)"
         :selection-disabled="(row) => Number(row.userId) === 1"
         :data="tableData"
@@ -58,7 +58,7 @@
         :page="searchModel.pageNum as number"
         :page-size="searchModel.pageSize as number"
         :item-count="total"
-        :row-key="(row: Record<string, unknown>) => row.userId as number"
+        :row-key="(row: SysUser) => row.userId"
         :loading="loading"
         @update:page="onPageChange"
         @update:page-size="onPageSizeChange"
@@ -112,14 +112,13 @@ import { deptToTreeSelectData, listDept } from '@/api/system/dept'
 import type { SysUser } from '@/api/system/types'
 import { sexOptions, statusOptions } from './constants'
 
-const { message, confirmBatchDelete, confirmDanger } = useConfirm()
+const { message, confirmDanger } = useConfirm()
 const { download, downloading } = useDownload()
 
 const roleOptions = ref<{ label: string, value: number }[]>([])
 const postOptions = ref<{ label: string, value: number }[]>([])
 const deptTreeData = ref<ReturnType<typeof deptToTreeSelectData>>([])
 const selectedDeptId = ref<number | null>(null)
-const checkedUserIds = ref<Array<string | number>>([])
 const pwdVisible = ref(false)
 const importVisible = ref(false)
 const currentUserId = ref<number>()
@@ -165,46 +164,6 @@ const searchFields = defineFields([
     table: false,
   },
 ])
-
-const {
-  searchModel,
-  tableData,
-  total,
-  loading,
-  fetchList,
-  handleSearch,
-  handleReset,
-  onPageChange,
-  onPageSizeChange,
-  onSorterChange,
-  onFiltersChange,
-} = usePageList({
-  fetcher: async q => toPageResult(await listUser(q)),
-  defaults: {
-    deptId: undefined as number | undefined,
-    ...extractSearchDefaults(searchFields),
-  },
-  buildQuery: splitDateRange,
-  immediate: false,
-})
-
-onMounted(async () => {
-  roleOptions.value = await getUserRoleOptions()
-  postOptions.value = await getUserPostOptions()
-  const { data: depts } = await listDept({ status: '1' })
-  deptTreeData.value = deptToTreeSelectData(depts ?? [])
-  await fetchList()
-})
-
-const {
-  formVisible,
-  formData,
-  isEdit,
-  submitting,
-  openCreate,
-  openEdit,
-  withSubmit,
-} = useFormModal(() => extractFormDefaults(userFields.value))
 
 const userFields = computed(() => defineFields([
   {
@@ -254,7 +213,8 @@ const userFields = computed(() => defineFields([
     component: 'NInput',
     form: {
       required: true,
-      visible: () => !isEdit.value,
+      // 编辑/查看有 userId；用 model 判断，避免与 useCrud 循环依赖
+      visible: model => model.userId == null,
     },
     search: false,
     table: { width: 120, sortable: true },
@@ -266,7 +226,7 @@ const userFields = computed(() => defineFields([
     bind: { type: 'password', showPasswordOn: 'click', maxlength: 20 },
     form: {
       required: true,
-      visible: () => !isEdit.value,
+      visible: model => model.userId == null,
     },
     search: false,
     table: false,
@@ -290,15 +250,14 @@ const userFields = computed(() => defineFields([
     table: {
       width: 90,
       filter: true,
-      render: (row: Record<string, unknown>) => {
-        const user = row as unknown as SysUser
-        if (user.userId === 1)
-          return statusOptions.find(o => o.value === user.status)?.label ?? ''
+      render: (row: SysUser) => {
+        if (row.userId === 1)
+          return statusOptions.find(o => o.value === row.status)?.label ?? ''
         return (
           <NSwitch
-            value={user.status === '1'}
+            value={row.status === '1'}
             rubberBand={false}
-            onUpdateValue={(val: boolean) => handleStatusChange(user, val ? '1' : '0')}
+            onUpdateValue={(val: boolean) => handleStatusChange(row, val ? '1' : '0')}
           />
         )
       },
@@ -359,6 +318,47 @@ const userFields = computed(() => defineFields([
   },
 ]))
 
+const {
+  searchModel,
+  tableData,
+  total,
+  loading,
+  fetchList,
+  handleSearch,
+  handleReset,
+  onPageChange,
+  onPageSizeChange,
+  onSorterChange,
+  onFiltersChange,
+  formVisible,
+  formData,
+  formTitle,
+  submitting,
+  openCreate,
+  openEdit,
+  checkedIds,
+  submitCreateOrUpdate,
+  removeAndRefresh,
+  removeBatchAndRefresh,
+} = useCrud<SysUser>({
+  fetcher: async q => toPageResult<SysUser>(await listUser(q)),
+  defaults: {
+    deptId: undefined as number | undefined,
+    ...extractSearchDefaults(searchFields),
+  },
+  buildQuery: splitDateRange,
+  immediate: false,
+  formDefaults: (): Record<string, unknown> => extractFormDefaults(userFields.value),
+})
+
+onMounted(async () => {
+  roleOptions.value = await getUserRoleOptions()
+  postOptions.value = await getUserPostOptions()
+  const { data: depts } = await listDept({ status: '1' })
+  deptTreeData.value = deptToTreeSelectData(depts ?? [])
+  await fetchList()
+})
+
 const tableFields = computed(() => [
   ...userFields.value.filter(f => f.table !== false),
   {
@@ -369,43 +369,41 @@ const tableFields = computed(() => [
     table: {
       width: 220,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysUser>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:user:edit',
-          show: (r) => (r as unknown as SysUser).userId !== 1,
-          onClick: (r) => handleEdit(r as unknown as SysUser),
+          show: r => r.userId !== 1,
+          onClick: r => handleEdit(r),
         },
         {
           key: 'resetPwd',
           label: '重置',
           type: 'warning',
           permission: 'system:user:resetPwd',
-          show: (r) => (r as unknown as SysUser).userId !== 1,
-          onClick: (r) => openResetPwd(r as unknown as SysUser),
+          show: r => r.userId !== 1,
+          onClick: r => openResetPwd(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:user:remove',
-          show: (r) => (r as unknown as SysUser).userId !== 1,
-          popconfirm: (r) => `是否确认删除用户「${(r as unknown as SysUser).userName}」？`,
+          show: r => r.userId !== 1,
+          popconfirm: r => `是否确认删除用户「${r.userName}」？`,
           onClick: async (r) => {
-            await deleteUser([(r as unknown as SysUser).userId])
-            message.success('删除成功')
-            await fetchList()
+            await removeAndRefresh(() => deleteUser([r.userId]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改用户' : '新增用户',
+  title: formTitle('用户'),
   width: 720,
   confirmText: '确定',
   sections: [{
@@ -466,7 +464,7 @@ function handleAdd() {
 }
 
 function handleEdit(row: SysUser) {
-  openEdit(row as unknown as Record<string, unknown>, {
+  openEdit(row, {
     postIds: row.postIds || [],
     roleIds: row.roleIds || [],
   })
@@ -479,12 +477,7 @@ function openResetPwd(row: SysUser) {
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedUserIds.value.length,
-    label: '用户',
-    action: () => deleteUser(checkedUserIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteUser(ids as number[]), { label: '用户' })
 }
 
 function handleStatusChange(user: SysUser, status: '0' | '1') {
@@ -501,15 +494,7 @@ function handleStatusChange(user: SysUser, status: '0' | '1') {
 }
 
 async function handleSubmit() {
-  await withSubmit(async () => {
-    const payload = { ...formData.value } as Partial<SysUser>
-    if (isEdit.value)
-      await updateUser(payload)
-    else
-      await addUser(payload)
-    message.success(isEdit.value ? '修改成功' : '新增成功')
-    await fetchList()
-  })
+  await submitCreateOrUpdate(addUser, updateUser)
 }
 
 async function handleResetPwd() {

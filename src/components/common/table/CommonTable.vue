@@ -1,14 +1,21 @@
 <!--
- * 表格组件：支持 columns 或统一 fields 配置
- * flexHeight：跟随父级 flex 高度（父级需 flex-1 / h-full 且有确定高度）
- * showIndex：序号列（分页时连续编号）
- * remote：远程分页/排序/筛选（sortable / filter 列不再本地处理）
- * expand：展开行（prop / #expand 插槽）；tree：树表 childrenKey / defaultExpandAll
- * summary：合计行；clearCheckedOnDataChange：数据变更时是否清空勾选
- * colSettingKey：开启列设置（拖拽排序 + 显隐，持久化到 local）
- * csvExport / toolbarActions / #toolbar / #toolbar-extra：工具栏
- * loading / emptyText：统一加载与空状态；首次加载展示骨架
- * virtualScroll：虚拟滚动；未显式开启时，flexHeight 且行数 ≥ 40 自动开启
+ * CommonTable — 配置驱动数据表（与 SearchPanel / CommonForm 共用 UnifiedFieldConfig）
+ *
+ * 数据流：fields ─toTableColumns→ columns，或直接传 columns（fields 优先合并列能力）
+ *
+ * 能力概览（列表页一般只需 :fields + :data + 分页/远程事件，不必改本文件）：
+ * - flexHeight：跟随父级 flex 高度（父级需 flex-1 / h-full 且有确定高度）
+ * - showIndex：序号列（分页时连续编号）
+ * - remote：远程分页/排序/筛选（sortable / filter 列不再本地处理）
+ * - expand：展开行（prop / #expand 插槽）；tree：树表 childrenKey / defaultExpandAll
+ * - summary：合计行；clearCheckedOnDataChange：数据变更时是否清空勾选
+ * - colSettingKey：开启列设置（拖拽排序 + 显隐，持久化到 local）
+ * - csvExport / toolbarActions / #toolbar / #toolbar-extra：工具栏
+ * - loading / emptyText：统一加载与空状态；首次加载展示骨架
+ * - virtualScroll：虚拟滚动；未显式开启时，flexHeight 且行数 ≥ 40 自动开启
+ *
+ * 列级能力见 fieldSchema.TableFieldConfig（sortable / filter / format / actions / render）。
+ * 相关：table/fieldSchema.ts、TableAction.vue、ColSetting.vue。
  -->
 <template>
   <div
@@ -146,7 +153,8 @@ const themeVars = useThemeVars()
 const slots = useSlots()
 
 const props = withDefaults(defineProps<{
-  data: Record<string, unknown>[]
+  /** 行数据；用宽松类型以便业务 VO / SysXxx 直接传入 */
+  data: any[]
   /** Naive UI 原生 columns（与 fields 二选一，fields 优先） */
   columns?: DataTableColumns
   /** 统一字段配置，自动生成 columns */
@@ -185,7 +193,7 @@ const props = withDefaults(defineProps<{
    */
   selectionMultiple?: boolean
   /** 按行禁用勾选（仅 selectable 时生效） */
-  selectionDisabled?: (row: Record<string, unknown>) => boolean
+  selectionDisabled?: (row: any) => boolean
   /**
    * 展开行：true / 对象注入 type=expand 列；也可只提供 #expand 插槽
    */
@@ -505,7 +513,7 @@ const resolvedColumns = computed<DataTableColumns>(() => {
       type: 'selection' as const,
       multiple: props.selectionMultiple,
       disabled: props.selectionDisabled
-        ? (row: Record<string, unknown>) => props.selectionDisabled!(row)
+        ? (row: any) => props.selectionDisabled!(row)
         : undefined,
     })
   }

@@ -16,7 +16,7 @@
           v-if="hasPermission('system:role:remove')"
           type="error"
           secondary
-          :disabled="!checkedRoleIds.length"
+          :disabled="!checkedIds.length"
           @click="handleBatchDelete"
         >
           删除
@@ -31,7 +31,7 @@
       show-index
       selectable
       col-setting-key="system-role"
-      v-model:checked-row-keys="checkedRoleIds"
+      v-model:checked-row-keys="checkedIds"
       :filter-checked-keys="(keys) => keys.map(Number).filter(id => id !== 1)"
       :selection-disabled="(row) => Number(row.roleId) === 1"
       :data="tableData"
@@ -39,7 +39,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.roleId as number"
+      :row-key="(row: SysRole) => row.roleId"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -122,7 +122,7 @@ import { statusOptions } from './constants'
 import { usePermission } from '@/hooks/usePermission'
 
 const router = useRouter()
-const { message, confirmBatchDelete, confirmDanger } = useConfirm()
+const { message, confirmDanger } = useConfirm()
 const { hasPermission } = usePermission()
 
 const searchFields = defineFields([
@@ -201,15 +201,14 @@ const roleFields = defineFields([
     table: {
       width: 90,
       filter: true,
-      render: (row: Record<string, unknown>) => {
-        const role = row as unknown as SysRole
-        if (role.roleId === 1)
-          return statusOptions.find(o => o.value === role.status)?.label ?? ''
+      render: (row: SysRole) => {
+        if (row.roleId === 1)
+          return statusOptions.find(o => o.value === row.status)?.label ?? ''
         return (
           <NSwitch
-            value={role.status === '1'}
+            value={row.status === '1'}
             rubberBand={false}
-            onUpdateValue={(val: boolean) => handleStatusChange(role, val ? '1' : '0')}
+            onUpdateValue={(val: boolean) => handleStatusChange(row, val ? '1' : '0')}
           />
         )
       },
@@ -234,57 +233,14 @@ const roleFields = defineFields([
   },
 ])
 
-const tableFields = computed(() => [
-  ...roleFields.filter(f => f.table !== false),
-  {
-    key: 'actions',
-    label: '操作',
-    form: false,
-    search: false,
-    table: {
-      width: 280,
-      fixed: 'right' as const,
-      actions: () => [
-        {
-          key: 'edit',
-          label: '修改',
-          type: 'primary',
-          permission: 'system:role:edit',
-          onClick: (r) => handleEdit(r as unknown as SysRole),
-        },
-        {
-          key: 'assignMenu',
-          label: '权限',
-          type: 'info',
-          permission: 'system:role:edit',
-          onClick: (r) => openAssignMenu(r as unknown as SysRole),
-        },
-        {
-          key: 'assignUser',
-          label: '分配用户',
-          type: 'warning',
-          permission: 'system:role:edit',
-          onClick: (r) => openAssignUser(r as unknown as SysRole),
-        },
-        {
-          key: 'delete',
-          label: '删除',
-          type: 'error',
-          permission: 'system:role:remove',
-          show: (r) => (r as unknown as SysRole).roleId !== 1,
-          popconfirm: (r) => `是否确认删除角色「${(r as unknown as SysRole).roleName}」？`,
-          onClick: async (r) => {
-            await deleteRole([(r as unknown as SysRole).roleId])
-            message.success('删除成功')
-            await fetchList()
-          },
-        },
-      ],
-    },
-  },
-])
-
-const checkedRoleIds = ref<Array<string | number>>([])
+const menuVisible = ref(false)
+const currentRoleId = ref<number>()
+const menuTreeData = ref<ReturnType<typeof menuToTreeSelectData>>([])
+const checkedMenuKeys = ref<number[]>([])
+const expandedMenuKeys = ref<number[]>([])
+const menuExpand = ref(false)
+const menuNodeAll = ref(false)
+const menuCheckStrictly = ref(true)
 
 const {
   searchModel,
@@ -297,34 +253,78 @@ const {
   onPageSizeChange,
   onSorterChange,
   onFiltersChange,
-} = usePageList({
-  fetcher: async q => toPageResult(await listRole(q)),
-  defaults: extractSearchDefaults(searchFields),
-  buildQuery: splitDateRange,
-  immediate: false,
-})
-
-const {
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
-  withSubmit,
-} = useFormModal(() => extractFormDefaults(roleFields))
+  checkedIds,
+  submitCreateOrUpdate,
+  removeAndRefresh,
+  removeBatchAndRefresh,
+} = useCrud<SysRole>({
+  fetcher: async q => toPageResult<SysRole>(await listRole(q)),
+  defaults: extractSearchDefaults(searchFields),
+  buildQuery: splitDateRange,
+  immediate: false,
+  formDefaults: () => extractFormDefaults(roleFields),
+  buildPayload: data => ({
+    ...data,
+    menuIds: checkedMenuKeys.value,
+  }),
+})
 
-const menuVisible = ref(false)
-const currentRoleId = ref<number>()
-const menuTreeData = ref<ReturnType<typeof menuToTreeSelectData>>([])
-const checkedMenuKeys = ref<number[]>([])
-const expandedMenuKeys = ref<number[]>([])
-const menuExpand = ref(false)
-const menuNodeAll = ref(false)
-const menuCheckStrictly = ref(true)
+const tableFields = computed(() => [
+  ...roleFields.filter(f => f.table !== false),
+  {
+    key: 'actions',
+    label: '操作',
+    form: false,
+    search: false,
+    table: {
+      width: 280,
+      fixed: 'right' as const,
+      actions: defineTableActions<SysRole>([
+        {
+          key: 'edit',
+          label: '修改',
+          type: 'primary',
+          permission: 'system:role:edit',
+          onClick: r => handleEdit(r),
+        },
+        {
+          key: 'assignMenu',
+          label: '权限',
+          type: 'info',
+          permission: 'system:role:edit',
+          onClick: r => openAssignMenu(r),
+        },
+        {
+          key: 'assignUser',
+          label: '分配用户',
+          type: 'warning',
+          permission: 'system:role:edit',
+          onClick: r => openAssignUser(r),
+        },
+        {
+          key: 'delete',
+          label: '删除',
+          type: 'error',
+          permission: 'system:role:remove',
+          show: r => r.roleId !== 1,
+          popconfirm: r => `是否确认删除角色「${r.roleName}」？`,
+          onClick: async (r) => {
+            await removeAndRefresh(() => deleteRole([r.roleId]))
+          },
+        },
+      ]),
+    },
+  },
+])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改角色' : '新增角色',
+  title: formTitle('角色'),
   width: 640,
   sections: [
     {
@@ -371,14 +371,14 @@ function resetMenuTreeState() {
 
 function handleAdd() {
   resetMenuTreeState()
-  openCreate({ status: '1', roleSort: 0 })
+  openCreate()
 }
 
 async function handleEdit(row: SysRole) {
   resetMenuTreeState()
   const { data: role } = await getRole(row.roleId)
   checkedMenuKeys.value = role?.menuIds ?? []
-  openEdit(row as unknown as Record<string, unknown>)
+  openEdit(row)
 }
 
 async function openAssignMenu(row: SysRole) {
@@ -408,12 +408,7 @@ function toggleCheckAll(checkAll: boolean) {
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedRoleIds.value.length,
-    label: '角色',
-    action: () => deleteRole(checkedRoleIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteRole(ids as number[]), { label: '角色' })
 }
 
 function handleStatusChange(role: SysRole, status: '0' | '1') {
@@ -430,18 +425,7 @@ function handleStatusChange(role: SysRole, status: '0' | '1') {
 }
 
 async function handleSubmit() {
-  await withSubmit(async () => {
-    const payload = {
-      ...formData.value,
-      menuIds: checkedMenuKeys.value,
-    } as Partial<SysRole>
-    if (isEdit.value)
-      await updateRole(payload)
-    else
-      await addRole(payload)
-    message.success(isEdit.value ? '修改成功' : '新增成功')
-    await fetchList()
-  })
+  await submitCreateOrUpdate(addRole, updateRole)
 }
 
 async function handleAssignMenu() {

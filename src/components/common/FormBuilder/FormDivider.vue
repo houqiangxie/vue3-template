@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 表单布局：分割线（无业务值）
+ * 表单布局：分割线（DISPLAY_ONLY，无业务值 / 不参与校验）
+ * CommonForm 通过 component: 'FormDivider' 渲染。
  */
 defineProps<{
   value?: unknown

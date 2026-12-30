@@ -1,11 +1,12 @@
+<!--
+ * 明细表 / 子表单（CommonForm 注册为 FormTable）
+ * 值：对象数组；每行 CommonForm，pathKey 拼校验 path（如 items[0].name）。
+ * 行 schema：fields / children（设计器）或 bind.fields。
+ -->
 <script setup lang="ts">
 import type { UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import CommonForm from '@/components/common/CommonForm.vue'
 
-/**
- * 明细表 / 子表单：值为对象数组，每行用 CommonForm 渲染。
- * 需放在父级 NForm 内，通过 pathKey 拼接校验 path（如 items[0].name）。
- */
 const props = withDefaults(defineProps<{
   value?: Record<string, unknown>[] | null
   /** 行内字段（与 FormBuilder children / bind.fields 一致） */

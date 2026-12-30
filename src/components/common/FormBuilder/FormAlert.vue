@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 表单布局：提示条（无业务值）
+ * 表单布局：提示条（DISPLAY_ONLY，无业务值 / 不参与校验）
+ * CommonForm 通过 component: 'FormAlert' 渲染。
  */
 withDefaults(defineProps<{
   value?: unknown

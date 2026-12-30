@@ -1,3 +1,10 @@
+/**
+ * 从表单设计导出整页 CRUD 脚手架（Vue 列表页 + API）
+ *
+ * 输入：BuilderField[] + 模块名等 → serializeDefineFields 拼 fields，
+ * 再生成 SearchPanel / CommonTable / CommonModal 模板代码与 api ts。
+ * 下载走 download.ts（单文件或 zip）。
+ */
 import type { BuilderField } from './types'
 import { serializeDefineFields } from './serialize'
 import { resolveFieldKey } from './utils'
@@ -195,6 +202,7 @@ function buildVueFile(fields: BuilderField[], config: CrudExportConfig): string 
       v-model:show="formVisible"
       v-model:form-model="formData"
       :config="formModalConfig"
+      :readonly="isView"
       :loading="submitting"
       @confirm="handleSubmit"
     />
@@ -214,8 +222,6 @@ import { usePermission } from '@/hooks/usePermission'
 defineOptions({ name: '${pageName}' })
 
 const { hasPermission } = usePermission()
-const { confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
 
 ${fieldsBlock}
 const {
@@ -223,7 +229,6 @@ const {
   tableData,
   total,
   loading,
-  fetchList,
   handleSearch,
   onPageChange,
   onPageSizeChange,
@@ -231,16 +236,23 @@ const {
   onFiltersChange,
   formVisible,
   formData,
-  isEdit,
+  isView,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
+  openView,
+  checkedIds,
   submitCreateOrUpdate,
   removeAndRefresh,
+  removeBatchAndRefresh,
 } = useCrud({
   fetcher: async query => toPageResult(await list${apiPrefix}(query)),
   defaults: extractSearchDefaults(${fieldsVarName}),
+  // buildQuery: splitDateRange, // 搜索前转换，如 dateRange → beginTime/endTime
   formDefaults: () => extractFormDefaults(${fieldsVarName}),
+  // buildPayload: (data) => data, // 提交前转换
+  // mapToForm: (row) => row, // 编辑/查看回填转换
 })
 
 const tableFields = computed(() => [
@@ -253,31 +265,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: '${permPrefix}:edit',
-          onClick: (r) => openEdit(r as Record<string, unknown>),
+          onClick: (r) => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: '${permPrefix}:remove',
-          popconfirm: (r) => \`是否确认删除「\${(r as Record<string, unknown>).${labelField}}」？\`,
+          popconfirm: (r) => \`是否确认删除「\${r.${labelField}}」？\`,
           onClick: async (r) => {
-            await removeAndRefresh(() => delete${apiPrefix}([(r as Record<string, unknown>).${pkField} as number]))
+            await removeAndRefresh(() => delete${apiPrefix}([r.${pkField} as number]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改${functionName}' : '新增${functionName}',
+  title: formTitle('${functionName}'),
   width: ${modalWidth},
   sections: [{
     type: 'form',
@@ -292,12 +304,7 @@ function handleAdd() {
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '${functionName}',
-    action: () => delete${apiPrefix}(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => delete${apiPrefix}(ids as number[]), { label: '${functionName}' })
 }
 
 async function handleSubmit() {

@@ -1,3 +1,8 @@
+/**
+ * BPM 表单级事件编译（onSubmit / onReset / onCreated / onMounted / onChange）
+ * 设计器里存函数体字符串 → compileFormEvents → 运行时 handler。
+ * createFormEventApi 提供与 form-create 相近的 api 表面。
+ */
 import type { BpmFormSettings } from './bpmForm'
 
 /** 对齐 form-create 全局事件 api 的常用方法 */

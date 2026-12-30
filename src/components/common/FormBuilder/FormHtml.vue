@@ -2,7 +2,8 @@
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 /**
- * 表单布局：静态 HTML / 说明文字（无业务值）
+ * 表单布局：静态 HTML / 说明文字（DISPLAY_ONLY；经 sanitizeHtml）
+ * CommonForm 通过 component: 'FormHtml' 渲染。
  */
 const props = withDefaults(defineProps<{
   value?: unknown

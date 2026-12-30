@@ -25,7 +25,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.id as number"
+      :row-key="(row: UserGroupVO) => row.id"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -135,14 +135,14 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toBpmPageResult(await getUserGroupPage(buildBpmPageQuery(query))),
+} = useCrud<UserGroupVO>({
+  fetcher: async query => toBpmPageResult<UserGroupVO>(await getUserGroupPage(buildBpmPageQuery(query))),
   defaults: { name: undefined, status: null },
   formDefaults: () => ({ name: '', description: '', userIds: [], status: 0 }),
 })
@@ -157,31 +157,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<UserGroupVO>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'bpm:user-group:update',
-          onClick: (r) => openEdit(r as unknown as UserGroupVO),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'bpm:user-group:delete',
-          popconfirm: (r) => `是否确认删除用户组「${(r as unknown as UserGroupVO).name}」？`,
+          popconfirm: r => `是否确认删除用户组「${r.name}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => deleteUserGroup((r as unknown as UserGroupVO).id))
+            await removeAndRefresh(() => deleteUserGroup(r.id))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改用户组' : '新增用户组',
+  title: formTitle('用户组'),
   width: 560,
   sections: [{
     type: 'form',
@@ -192,7 +192,7 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ status: 0, userIds: [] })
+  openCreate()
 }
 
 async function handleSubmit() {

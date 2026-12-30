@@ -250,14 +250,14 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async q => toPageResult(await listJob(q)),
+} = useCrud<SysJob>({
+  fetcher: async q => toPageResult<SysJob>(await listJob(q)),
   defaults: extractSearchDefaults(jobFields),
   formDefaults: () => extractFormDefaults(jobFields),
 })
@@ -288,48 +288,45 @@ const tableFields = computed(() => [
     table: {
       width: 260,
       fixed: 'right' as const,
-      actions: (row) => {
-        const job = row as unknown as SysJob
-        return [
-          {
-            key: 'edit',
-            label: '修改',
-            type: 'primary' as const,
-            permission: 'monitor:job:edit',
-            onClick: (r) => openEdit(r as unknown as SysJob),
+      actions: defineTableActions<SysJob>(job => [
+        {
+          key: 'edit',
+          label: '修改',
+          type: 'primary' as const,
+          permission: 'monitor:job:edit',
+          onClick: r => openEdit(r),
+        },
+        {
+          key: 'changeStatus',
+          label: job.status === '1' ? '暂停' : '启用',
+          type: 'warning' as const,
+          permission: 'monitor:job:changeStatus',
+          onClick: r => handleChangeStatus(r),
+        },
+        {
+          key: 'run',
+          label: '执行',
+          type: 'info' as const,
+          permission: 'monitor:job:changeStatus',
+          onClick: r => handleRun(r),
+        },
+        {
+          key: 'delete',
+          label: '删除',
+          type: 'error' as const,
+          permission: 'monitor:job:remove',
+          popconfirm: r => `是否确认删除任务「${r.jobName}」？`,
+          onClick: async (r) => {
+            await removeAndRefresh(() => deleteJob([r.jobId]))
           },
-          {
-            key: 'changeStatus',
-            label: job.status === '1' ? '暂停' : '启用',
-            type: 'warning' as const,
-            permission: 'monitor:job:changeStatus',
-            onClick: (r) => handleChangeStatus(r as unknown as SysJob),
-          },
-          {
-            key: 'run',
-            label: '执行',
-            type: 'info' as const,
-            permission: 'monitor:job:changeStatus',
-            onClick: (r) => handleRun(r as unknown as SysJob),
-          },
-          {
-            key: 'delete',
-            label: '删除',
-            type: 'error' as const,
-            permission: 'monitor:job:remove',
-            popconfirm: (r) => `是否确认删除任务「${(r as unknown as SysJob).jobName}」？`,
-            onClick: async (r) => {
-              await removeAndRefresh(() => deleteJob([(r as unknown as SysJob).jobId]))
-            },
-          },
-        ]
-      },
+        },
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改定时任务' : '新增定时任务',
+  title: formTitle('定时任务'),
   width: 720,
   sections: [{
     type: 'form',

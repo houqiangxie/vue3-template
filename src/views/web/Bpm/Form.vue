@@ -25,7 +25,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.id as number"
+      :row-key="(row: FormVO) => row.id"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -123,8 +123,8 @@ const formFields = defineFields([
     search: false,
     table: {
       width: 90,
-      render: (row: Record<string, unknown>) => {
-        const fields = (row as unknown as FormVO).fields
+      render: (row: FormVO) => {
+        const fields = row.fields
         return Array.isArray(fields) ? fields.length : 0
       },
     },
@@ -151,15 +151,16 @@ const {
   formVisible,
   formData,
   isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+} = useCrud<FormVO>({
   fetcher: async (query) => {
     try {
-      return toBpmPageResult(await getFormPage(buildBpmPageQuery(query)))
+      return toBpmPageResult<FormVO>(await getFormPage(buildBpmPageQuery(query)))
     }
     catch (e: any) {
       if (!e?.shown)
@@ -191,57 +192,52 @@ const tableFields = computed(() => [
       width: 320,
       fixed: 'right' as const,
       actionsMax: 5,
-      actions: () => {
-        const actions: any[] = []
-        if (canDesign.value) {
-          actions.push({
-            key: 'design',
-            label: '设计',
-            type: 'primary',
-            onClick: (r: Record<string, unknown>) => goDesign((r as unknown as FormVO).id),
-          })
-        }
-        actions.push(
-          {
-            key: 'preview',
-            label: '详情',
-            type: 'primary',
-            onClick: (r: Record<string, unknown>) => openPreview(r as unknown as FormVO),
+      actions: defineTableActions<FormVO>(() => [
+        ...(canDesign.value
+          ? [{
+              key: 'design',
+              label: '设计',
+              type: 'primary' as const,
+              onClick: (r: FormVO) => goDesign(r.id),
+            }]
+          : []),
+        {
+          key: 'preview',
+          label: '详情',
+          type: 'primary' as const,
+          onClick: (r: FormVO) => openPreview(r),
+        },
+        {
+          key: 'edit',
+          label: '修改',
+          type: 'primary' as const,
+          permission: 'bpm:form:update',
+          onClick: (r: FormVO) => openEdit(r),
+        },
+        {
+          key: 'copy',
+          label: '复制',
+          type: 'primary' as const,
+          permission: 'bpm:form:create',
+          onClick: (r: FormVO) => handleCopy(r),
+        },
+        {
+          key: 'delete',
+          label: '删除',
+          type: 'error' as const,
+          permission: 'bpm:form:delete',
+          popconfirm: (r: FormVO) => `是否确认删除表单「${r.name}」？`,
+          onClick: async (r: FormVO) => {
+            await removeAndRefresh(() => deleteForm(r.id))
           },
-          {
-            key: 'edit',
-            label: '修改',
-            type: 'primary',
-            permission: 'bpm:form:update',
-            onClick: (r: Record<string, unknown>) => openEdit(r as unknown as FormVO),
-          },
-          {
-            key: 'copy',
-            label: '复制',
-            type: 'primary',
-            permission: 'bpm:form:create',
-            onClick: (r: Record<string, unknown>) => handleCopy(r as unknown as FormVO),
-          },
-          {
-            key: 'delete',
-            label: '删除',
-            type: 'error',
-            permission: 'bpm:form:delete',
-            popconfirm: (r: Record<string, unknown>) =>
-              `是否确认删除表单「${(r as unknown as FormVO).name}」？`,
-            onClick: async (r: Record<string, unknown>) => {
-              await removeAndRefresh(() => deleteForm((r as unknown as FormVO).id))
-            },
-          },
-        )
-        return actions
-      },
+        },
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改流程表单' : '新增流程表单',
+  title: formTitle('流程表单'),
   width: 560,
   description: isEdit.value
     ? '可点击「设计表单」打开 FormBuilder 设计器'

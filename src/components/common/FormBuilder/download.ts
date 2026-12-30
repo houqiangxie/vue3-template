@@ -1,3 +1,7 @@
+/**
+ * 设计器导出下载：单文本文件或内存拼 ZIP（无第三方依赖）
+ * 供 exportCrud / 导出 fields 源码使用。
+ */
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256)
   for (let i = 0; i < 256; i++) {

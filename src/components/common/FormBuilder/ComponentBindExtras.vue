@@ -1,3 +1,7 @@
+<!--
+ * 按组件类型渲染专属 bind 表单项（maxlength、日期 type、SqlSearch 等）。
+ * 托管键登记在 bindManagedKeys.COMPONENT_MANAGED_BIND_KEYS，勿与高级 JSON 冲突。
+ -->
 <script setup lang="ts">
 import type { FieldBind } from '@/components/common/table/fieldSchema'
 import type { NaiveComponentName } from '@/components/common/table/fieldSchema'

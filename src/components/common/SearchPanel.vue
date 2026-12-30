@@ -1,3 +1,21 @@
+<!--
+ * SearchPanel — 配置驱动的列表搜索区
+ *
+ * ┌─ 数据流 ─────────────────────────────────────────────────────────────┐
+ * │  fields(UnifiedFieldConfig) ─toSearchConfig→ SearchConfigItem[]      │
+ * │  或直接传 config（兼容旧用法，fields 优先）                           │
+ * │  → 渲染搜索项 → 查询时 emit('search', payload)                       │
+ * └──────────────────────────────────────────────────────────────────────┘
+ *
+ * 能力概览（CRUD 列表页一般只需 v-model:searchModel + fields + @search）：
+ * - 栅格：cols(总列,默认24) / col|span(单项默认4)；超出一行显示展开/收起
+ * - SqlSearch：查询前校验并写入 *Params / *Sql / *Parameterized
+ * - showSearchButton=false 时 model 变更即自动查询
+ * - 插槽：#searchSlot（按钮旁）、默认插槽（额外操作区）
+ *
+ * 布局：折叠时字段区裁切一行 + 操作区并排右侧；展开后操作区跟在末行右侧。
+ * 相关：useSearchPanelCollapse、table/fieldSchema.ts、CommonForm、CommonTable。
+ -->
 <script setup lang="tsx">
 import type { Component, ComponentPublicInstance, VNode } from 'vue'
 import {
@@ -27,6 +45,7 @@ import { useSqlSearchLabels } from '@/components/common/SqlSearch/labels'
 import { useSearchPanelCollapse } from '@/hooks/useSearchPanelCollapse'
 import { toSearchConfig, type FieldBind, type FieldRenderFn, type SearchConfigItem, type UnifiedFieldConfig } from './table/fieldSchema'
 
+/** SqlSearch 实例方法（查询/重置时调用） */
 interface SqlSearchExpose {
   validate: () => boolean
   toParams: () => unknown
@@ -36,6 +55,7 @@ interface SqlSearchExpose {
   reset: (value?: unknown) => void
 }
 
+/** ---------- 组件注册 ---------- */
 const SEARCH_COMPONENTS: Record<string, Component> = {
   ...formFieldComponents,
   SqlSearch: defineAsyncComponent(() => import('@/components/common/SqlSearch/index.vue')),
@@ -48,6 +68,7 @@ const SEARCH_COMPONENTS: Record<string, Component> = {
   Editor: defineAsyncComponent(() => import('@/components/common/Editor.vue')),
 }
 
+/** 默认开启 clearable（中性名；含历史重复项兼容） */
 const COMPONENTS_WITH_CLEARABLE = new Set([
   'Input', 'Select', 'DatePicker', 'TimePicker', 'InputNumber', 'Cascader', 'TreeSelect',
   'AutoComplete', 'Mention', 'ColorPicker',
@@ -66,8 +87,11 @@ const props = withDefaults(defineProps<{
    * @deprecated 请改用 fields
    */
   config?: SearchConfigItem[]
+  /** 统一字段配置 → toSearchConfig；与 config 二选一，fields 优先 */
   fields?: UnifiedFieldConfig[]
+  /** true 时忽略 isSearch，全部展示 */
   showAllSearchField?: boolean
+  /** false 时隐藏查询/重置，model 变更即自动 emit search */
   showSearchButton?: boolean
   /** 栅格总列数，默认 24 */
   cols?: number
@@ -75,8 +99,11 @@ const props = withDefaults(defineProps<{
   col?: number
   columnGap?: string
   rowGap?: string
+  /** 透传到操作区容器 */
   bindSearch?: Record<string, unknown>
+  /** 透传到默认插槽外层 */
   bindSlot?: Record<string, unknown>
+  /** 业务侧注入/覆盖组件 */
   components?: Record<string, Component>
   /** 始终展开，不显示「更多」 */
   alwaysExpanded?: boolean
@@ -95,9 +122,11 @@ const props = withDefaults(defineProps<{
   alwaysExpanded: false,
 })
 
+/** 搜索条件模型（v-model:searchModel） */
 const searchModel = defineModel<Record<string, unknown>>('searchModel', { required: true })
 
 const emit = defineEmits<{
+  /** 点击查询 / 重置后 / 自动查询：含 SqlSearch 衍生字段的完整 payload */
   search: [payload: Record<string, unknown>]
   resetForm: []
 }>()
@@ -111,6 +140,7 @@ const panelBgStyle = computed(() => ({
 
 const slots = useSlots()
 const searchFormRef = ref<InstanceType<typeof NForm>>()
+/** 字段容器，用于测量首行高度做折叠裁切 */
 const fieldsRef = ref<HTMLElement>()
 const sqlSearchRefs = ref<Record<string, SqlSearchExpose>>({})
 
@@ -120,6 +150,7 @@ const resolvedConfig = computed(() => {
   return props.config
 })
 
+/** isSearch !== false 或 showAllSearchField 时展示 */
 const visibleFields = computed(() =>
   resolvedConfig.value.filter(item => props.showAllSearchField || item.isSearch),
 )
@@ -133,6 +164,7 @@ function getFieldSpan(item: SearchConfigItem): number {
   const span = item.span ?? item.col ?? props.col
   return Math.min(Math.max(1, span), props.cols)
 }
+/** ---------- 折叠布局（超过一行才显示展开/收起） ---------- */
 
 /** 字段按栅格是否超过一行（超过才显示「更多」） */
 const showToggle = computed(() => {
@@ -164,6 +196,7 @@ const {
   showToggle: () => showToggle.value,
 })
 
+/** flex 百分比宽度，并扣除 columnGap 分摊，避免换行抖动 */
 function fieldItemStyle(item: SearchConfigItem) {
   const span = getFieldSpan(item)
   const gap = props.columnGap
@@ -189,6 +222,7 @@ const collapsedOuterStyle = computed(() => ({
   width: '100%',
 }))
 
+/** 折叠时用 maxHeight 裁切为首行高度；测量中先不裁，避免高度为 0 */
 const collapsedFieldsStyle = computed(() => {
   const clip = !isMeasuring.value && showToggle.value && !expanded.value
   return {
@@ -222,6 +256,7 @@ const expandedActionsStyle = {
   marginLeft: 'auto',
 }
 
+/** ---------- 字段配置解析（与 CommonForm 同构，支持多 key） ---------- */
 function resolveArrayValue<T>(value: T | T[] | undefined, index?: number, fallback?: T): T | undefined {
   if (index !== undefined && Array.isArray(value))
     return value[index] ?? fallback
@@ -261,6 +296,7 @@ function resolveEvents(item: SearchConfigItem, index?: number): Record<string, (
   return resolveArrayValue(item.on, index, {})!
 }
 
+/** bind 元数据：不透传给控件；其余键作为控件 props */
 const BIND_META_KEYS = new Set([
   'required', 'hidden', 'visible', 'slotName', 'render', 'dateValueSuffix',
 ])
@@ -295,6 +331,7 @@ function resolveComponent(componentName: string): Component {
   return fallbackInput()
 }
 
+/** ---------- 控件 / 表单项渲染 ---------- */
 function renderControlSlots(
   slotDef: SearchConfigItem['slot'],
   item: SearchConfigItem,
@@ -312,6 +349,7 @@ function renderControlSlots(
   return Object.keys(slotRenderers).length ? slotRenderers : undefined
 }
 
+/** 分支：日期双绑定 → SqlSearch（登记 ref）→ 普通 bindModel */
 function renderFieldControl(item: SearchConfigItem, index?: number) {
   const bind = resolveBind(item, index)
   const fieldKey = typeof item.key === 'string' ? item.key : item.key[index ?? 0]
@@ -426,6 +464,14 @@ function setSqlSearchRef(fieldKey: string, el: Element | ComponentPublicInstance
     delete sqlSearchRefs.value[fieldKey]
 }
 
+/** ---------- 查询 / 重置 / SqlSearch 衍生字段 ---------- */
+
+/**
+ * 查询前把各 SqlSearch 的 params/sql 写入 payload。
+ * bind.validationMode：strict 校验失败则中断；lenient（默认）尽量用 pruned。
+ * 键名可用 bind.paramsKey / sqlKey / parameterizedKey 覆盖。
+ * @returns false 表示 strict 校验失败，调用方应中止查询
+ */
 function collectSqlSearchPayload(payload: Record<string, unknown>): boolean {
   for (const item of visibleFields.value) {
     if (typeof item.key !== 'string')
@@ -472,6 +518,7 @@ function getList() {
   emit('search', payload)
 }
 
+/** 清空条件（SqlSearch 调 reset）、pageNum=1，再触发查询 */
 function resetForm() {
   for (const item of resolvedConfig.value) {
     if (typeof item.key === 'string') {
@@ -522,6 +569,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measureRowHeight)
 })
 
+/** ---------- 操作区 / 根布局 / 对外 API ---------- */
 function renderActions(style: Record<string, unknown>) {
   return (
     <div class="search-actions" {...props.bindSearch} style={style}>

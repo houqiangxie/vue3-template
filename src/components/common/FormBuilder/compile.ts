@@ -1,9 +1,21 @@
+/**
+ * 设计器 → 运行时编译
+ *
+ * - compileExpr：字符串表达式 → (model) => boolean（visible/hidden/disabled/required）
+ * - compileFieldForRuntime：BuilderField → UnifiedFieldConfig（剥 uid/_*，编译 Expr/render/onChange）
+ * - getRuntimeField：按字段签名缓存，画布频繁重渲染时避免重复 new Function
+ *
+ * 导出给业务页时用 serialize.toExportFields（保留 Expr 字符串），
+ * defineFields 再在业务侧 hydrate；本文件服务设计器实时预览。
+ */
 import type { FormFieldConfig, TableFieldConfig, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import type { BuilderField } from './types'
 import { fieldRuntimeSignature } from './utils'
 
+/** uid → { 签名, 已编译配置 }；字段属性变更后签名变，自动重编译 */
 const runtimeCache = new Map<string, { sig: string, config: UnifiedFieldConfig }>()
 
+/** 将 `model.xxx === 1` 一类表达式编译为函数；语法错误时返回恒 fallback */
 export function compileExpr(
   expr: string,
   fallback = false,
@@ -21,6 +33,7 @@ export function compileExpr(
   }
 }
 
+/** 单字段编译：_* Expr → form.visible 等函数；FormTable children 递归 */
 export function compileFieldForRuntime(field: BuilderField): UnifiedFieldConfig {
   const {
     uid: _uid,
@@ -137,6 +150,7 @@ export function compileFieldForRuntime(field: BuilderField): UnifiedFieldConfig 
   return compiled
 }
 
+/** 画布预览入口：命中缓存则直接返回 */
 export function getRuntimeField(field: BuilderField): UnifiedFieldConfig {
   const sig = fieldRuntimeSignature(field)
   const hit = runtimeCache.get(field.uid)
@@ -147,6 +161,7 @@ export function getRuntimeField(field: BuilderField): UnifiedFieldConfig {
   return config
 }
 
+/** 删除/重置字段时清理；不传 uid 则清空全部 */
 export function invalidateRuntimeCache(uid?: string) {
   if (uid)
     runtimeCache.delete(uid)
@@ -154,6 +169,7 @@ export function invalidateRuntimeCache(uid?: string) {
     runtimeCache.clear()
 }
 
+/** 属性面板校验表达式语法；空串合法，返回错误文案或 '' */
 export function validateVisibilityExpr(expr: string): string {
   const trimmed = expr.trim()
   if (!trimmed)

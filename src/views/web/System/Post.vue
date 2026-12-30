@@ -36,7 +36,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.postId as number"
+      :row-key="(row: SysPost) => row.postId"
       :loading="loading"
       :summary="{ labelKey: '__index', columns: { postSort: 'sum' } }"
       @update:page="onPageChange"
@@ -61,8 +61,6 @@ import { statusOptions } from './constants'
 import { usePermission } from '@/hooks/usePermission'
 
 const { hasPermission } = usePermission()
-const { confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
 
 const postFields = defineFields([
   {
@@ -128,20 +126,21 @@ const {
   tableData,
   total,
   loading,
-  fetchList,
   handleSearch,
   onPageChange,
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
+  checkedIds,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toPageResult(await listPost(query)),
+  removeBatchAndRefresh,
+} = useCrud<SysPost>({
+  fetcher: async query => toPageResult<SysPost>(await listPost(query)),
   defaults: extractSearchDefaults(postFields),
   formDefaults: () => extractFormDefaults(postFields),
 })
@@ -156,31 +155,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysPost>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:post:edit',
-          onClick: (r) => openEdit(r as unknown as SysPost),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:post:remove',
-          popconfirm: (r) => `是否确认删除岗位「${(r as unknown as SysPost).postName}」？`,
+          popconfirm: r => `是否确认删除岗位「${r.postName}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => deletePost([(r as unknown as SysPost).postId]))
+            await removeAndRefresh(() => deletePost([r.postId]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改岗位' : '新增岗位',
+  title: formTitle('岗位'),
   width: 560,
   sections: [{
     type: 'form',
@@ -191,16 +190,11 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ postSort: 0, status: '1' })
+  openCreate()
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '岗位',
-    action: () => deletePost(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deletePost(ids as number[]), { label: '岗位' })
 }
 
 async function handleSubmit() {

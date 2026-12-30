@@ -1,3 +1,14 @@
+/**
+ * CommonModal 配置类型与工厂
+ *
+ * sections 决定弹窗 body 结构（可混排）：
+ * - form：CommonForm（多段共享同一 formModel）
+ * - table：CommonTable（静态 data 或运行时 tableData[key]）
+ * - render：函数返回 VNode
+ * - slot：对应 CommonModal 具名插槽
+ *
+ * 业务页推荐：defineModal({...}) 导出常量，页面只绑 v-model / 事件。
+ */
 import type { VNode } from 'vue'
 import type { DataTableColumns } from 'naive-ui'
 import type { FormConfigItem, UnifiedFieldConfig } from '../table/fieldSchema'
@@ -8,7 +19,9 @@ export interface ModalFormSection {
   title?: string
   description?: string
   fields?: UnifiedFieldConfig[]
+  /** @deprecated 请改用 fields */
   config?: FormConfigItem[]
+  /** 透传给 CommonForm（cols / labelWidth 等） */
   formProps?: Record<string, unknown>
 }
 
@@ -60,7 +73,7 @@ export interface ModalConfig {
   sections?: ModalSection[]
 }
 
-/** 创建弹窗配置 */
+/** 创建弹窗配置（仅类型约束 + 便于模块导出） */
 export function defineModal(config: ModalConfig) {
   return config
 }

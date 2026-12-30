@@ -213,6 +213,7 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
+  formTitle,
   submitting,
   openCreate,
   withSubmit,
@@ -225,7 +226,7 @@ const {
 const tableFields = computed(() => leaveFields.filter(f => f.table !== false))
 
 const formModalConfig = computed(() => defineModal({
-  title: '发起请假',
+  title: formTitle('请假', { create: '发起' }),
   width: 560,
   sections: [{
     type: 'form',

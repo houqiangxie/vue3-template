@@ -35,7 +35,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.noticeId as number"
+      :row-key="(row: SysNotice) => row.noticeId"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -59,8 +59,6 @@ import { noticeTypeOptions, statusOptions } from './constants'
 import { usePermission } from '@/hooks/usePermission'
 
 const { hasPermission } = usePermission()
-const { confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
 
 const noticeFields = defineFields([
   {
@@ -129,20 +127,21 @@ const {
   tableData,
   total,
   loading,
-  fetchList,
   handleSearch,
   onPageChange,
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
+  checkedIds,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toPageResult(await listNotice(query)),
+  removeBatchAndRefresh,
+} = useCrud<SysNotice>({
+  fetcher: async query => toPageResult<SysNotice>(await listNotice(query)),
   defaults: extractSearchDefaults(noticeFields),
   formDefaults: () => extractFormDefaults(noticeFields),
 })
@@ -157,31 +156,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysNotice>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:notice:edit',
-          onClick: (r) => openEdit(r as unknown as SysNotice),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:notice:remove',
-          popconfirm: (r) => `是否确认删除公告「${(r as unknown as SysNotice).noticeTitle}」？`,
+          popconfirm: r => `是否确认删除公告「${r.noticeTitle}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => deleteNotice([(r as unknown as SysNotice).noticeId]))
+            await removeAndRefresh(() => deleteNotice([r.noticeId]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改通知公告' : '新增通知公告',
+  title: formTitle('通知公告'),
   width: 860,
   sections: [{
     type: 'form',
@@ -192,16 +191,11 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ noticeType: '1', status: '1' })
+  openCreate()
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '公告',
-    action: () => deleteNotice(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteNotice(ids as number[]), { label: '公告' })
 }
 
 async function handleSubmit() {

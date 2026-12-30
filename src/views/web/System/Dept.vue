@@ -23,7 +23,7 @@
       :data="tableData"
       :fields="tableFields"
       :show-pagination="false"
-      :row-key="(row: Record<string, unknown>) => row.deptId as number"
+      :row-key="(row: SysDept) => row.deptId"
       :loading="loading"
     />
 
@@ -199,26 +199,26 @@ const {
   handleSearch,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+} = useCrud<SysDept>({
   mode: 'tree',
   fetcher: async () => {
     const { data } = await listDept()
-    return (data ?? []) as unknown as Record<string, unknown>[]
+    return (data ?? []) as SysDept[]
   },
   defaults: extractSearchDefaults(deptSearchFields),
   filter: (data, model) => {
-    let result = data as unknown as SysDept[]
+    let result = data
     if (model.deptName)
-      result = filterTreeByKeyword(result as unknown as Record<string, unknown>[], String(model.deptName), 'deptName') as unknown as SysDept[]
+      result = filterTreeByKeyword(result, String(model.deptName), 'deptName')
     if (model.status != null && model.status !== '')
-      result = filterTreeByStatus(result as unknown as Record<string, unknown>[], String(model.status)) as unknown as SysDept[]
-    return result as unknown as Record<string, unknown>[]
+      result = filterTreeByStatus(result, String(model.status))
+    return result
   },
   formDefaults: () => extractFormDefaults(deptFormFields.value),
   immediate: false,
@@ -234,32 +234,32 @@ const tableFields = computed(() => [
     table: {
       width: 200,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysDept>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:dept:edit',
-          onClick: (r) => openEdit(r as unknown as SysDept),
+          onClick: r => openEdit(r),
         },
         {
           key: 'add',
           label: '新增',
           type: 'info',
           permission: 'system:dept:add',
-          onClick: (r) => handleAdd(r as unknown as SysDept),
+          onClick: r => handleAdd(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:dept:remove',
-          show: (r) => (r as unknown as SysDept).parentId !== 0,
-          popconfirm: (r) => `是否确认删除部门「${(r as unknown as SysDept).deptName}」？`,
+          show: r => r.parentId !== 0,
+          popconfirm: r => `是否确认删除部门「${r.deptName}」？`,
           onClick: async (r) => {
             try {
               await removeAndRefresh(async () => {
-                await deleteDept((r as unknown as SysDept).deptId)
+                await deleteDept(r.deptId)
                 await refreshParentOptions()
               })
             }
@@ -269,13 +269,13 @@ const tableFields = computed(() => [
             }
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改部门' : '新增部门',
+  title: formTitle('部门'),
   width: 640,
   sections: [{
     type: 'form',

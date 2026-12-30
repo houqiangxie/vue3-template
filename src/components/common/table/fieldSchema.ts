@@ -1,3 +1,25 @@
+/**
+ * 统一字段模型（CRUD 三件套的 schema 中枢）
+ *
+ * ┌─ UnifiedFieldConfig ─────────────────────────────────────────────────┐
+ * │  key / label / component / options / bind（三场景共用基础）            │
+ * │  form?: false | true | FormFieldConfig   → CommonForm                 │
+ * │  search?: false | true | SearchFieldConfig → SearchPanel              │
+ * │  table?: false | true | TableFieldConfig   → CommonTable              │
+ * └──────────────────────────────────────────────────────────────────────┘
+ *
+ * 转换入口：
+ * - toFormConfig / toSearchConfig / toTableColumns
+ * - extractFormDefaults / extractSearchDefaults
+ * - defineFields：设计器导出表达式（visibleExpr 等）编译为运行时函数
+ *
+ * 业务页推荐写法：
+ *   const fields = defineFields([{ key, label, component, form, search, table }])
+ *   <SearchPanel :fields="fields" /> <CommonTable :fields="fields" /> <CommonForm :fields="fields" />
+ *
+ * 一般无需改本文件；扩展新控件时同步：fieldAliases、formFieldComponents、
+ * CommonForm/SearchPanel 的组件表，以及下方 ARRAY_VALUE / DISPLAY_ONLY 集合。
+ */
 import type { Component, VNode } from 'vue'
 import type { DataTableColumns, FormItemRule } from 'naive-ui'
 import { NTag } from 'naive-ui'
@@ -88,9 +110,9 @@ export type FieldSlotFn = (
 
 /** 表格单元格渲染：(row, rowIndex) */
 export type TableRenderFn = (
-  row: Record<string, unknown>,
+  row: any,
   index: number,
-) => VNode | string
+) => VNode | string | number
 
 export interface FieldBind {
   required?: boolean
@@ -209,8 +231,8 @@ export interface TableFieldConfig {
   ellipsis?: boolean | { tooltip: boolean }
   /** 自定义单元格渲染，优先级高于 format / actions */
   render?: TableRenderFn
-  /** 操作列：按行返回按钮配置（渲染 TableAction） */
-  actions?: TableActionsResolver
+  /** 操作列：按行返回按钮配置（渲染 TableAction）；可用 defineTableActions<T> 标注行类型 */
+  actions?: TableActionsResolver<any>
   /** 操作列行内按钮上限，超出收起到「更多」 */
   actionsMax?: number
   /** 是否参与 CSV 导出，默认 true；操作列默认 false */
@@ -368,7 +390,10 @@ export function isFieldInScene(field: UnifiedFieldConfig, scene: FieldScene): bo
   return isSceneEnabled(field.table)
 }
 
-/** 转为 CommonForm config */
+/**
+ * UnifiedFieldConfig[] → CommonForm 的 FormConfigItem[]
+ * 过滤 form===false；把 form 扩展合并进 bind / 顶层字段
+ */
 export function toFormConfig(fields: UnifiedFieldConfig[]): FormConfigItem[] {
   return fields
     .filter(f => isFieldInScene(f, 'form'))
@@ -406,7 +431,10 @@ export function toFormConfig(fields: UnifiedFieldConfig[]): FormConfigItem[] {
     })
 }
 
-/** 转为 SearchPanel config */
+/**
+ * UnifiedFieldConfig[] → SearchPanel 的 SearchConfigItem[]
+ * 过滤 search===false 或 search.enabled===false；产出 isSearch / span|col 等
+ */
 export function toSearchConfig(fields: UnifiedFieldConfig[]): SearchConfigItem[] {
   return fields
     .filter((f) => {
@@ -692,7 +720,10 @@ function fieldToColumn(
   } as DataTableColumns[number]
 }
 
-/** 转为 Naive UI DataTable columns（支持多级表头 children） */
+/**
+ * UnifiedFieldConfig[] → 表格 columns（支持 children 多级表头）
+ * 处理 sortable/filter/format/actions/render，其余 table 键透传为列扩展
+ */
 export function toTableColumns(
   fields: UnifiedFieldConfig[],
   options?: { remote?: boolean },

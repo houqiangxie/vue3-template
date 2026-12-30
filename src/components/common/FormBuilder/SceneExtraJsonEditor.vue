@@ -1,3 +1,7 @@
+<!--
+ * 高级扩展 JSON：编辑面板未托管的 bind / 场景配置。
+ * scope：common | form | search | table；应用时合并且跳过已托管键。
+ -->
 <script setup lang="ts">
 import type { BuilderField } from './types'
 import {

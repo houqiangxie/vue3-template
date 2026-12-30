@@ -36,7 +36,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.dictId as number"
+      :row-key="(row: SysDictType) => row.dictId"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -68,8 +68,6 @@ import { usePermission } from '@/hooks/usePermission'
 
 const router = useRouter()
 const { hasPermission } = usePermission()
-const { confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
 
 const searchFields = defineFields([
   {
@@ -129,11 +127,11 @@ const dictFields = defineFields([
     search: false,
     table: {
       width: 200,
-      render: (row: Record<string, unknown>) => (
+      render: (row: SysDictType) => (
         <NButton
           text
           type="primary"
-          onClick={() => openDictData(row as unknown as SysDictType)}
+          onClick={() => openDictData(row)}
         >
           {String(row.dictType ?? '')}
         </NButton>
@@ -172,6 +170,31 @@ const dictFields = defineFields([
   },
 ])
 
+const {
+  searchModel,
+  tableData,
+  total,
+  loading,
+  handleSearch,
+  onPageChange,
+  onPageSizeChange,
+  formVisible,
+  formData,
+  formTitle,
+  submitting,
+  openCreate,
+  openEdit,
+  checkedIds,
+  submitCreateOrUpdate,
+  removeAndRefresh,
+  removeBatchAndRefresh,
+} = useCrud<SysDictType>({
+  fetcher: async query => toPageResult<SysDictType>(await listDictType(query)),
+  defaults: extractSearchDefaults(searchFields),
+  buildQuery: splitDateRange,
+  formDefaults: () => extractFormDefaults(dictFields),
+})
+
 const tableFields = computed(() => [
   ...dictFields.filter(f => f.table !== false),
   {
@@ -182,62 +205,38 @@ const tableFields = computed(() => [
     table: {
       width: 220,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysDictType>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:dict:edit',
-          onClick: (r) => openEdit(r as unknown as SysDictType),
+          onClick: r => openEdit(r),
         },
         {
           key: 'dictData',
           label: '字典数据',
           type: 'info',
           permission: 'system:dict:list',
-          onClick: (r) => openDictData(r as unknown as SysDictType),
+          onClick: r => openDictData(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:dict:remove',
-          popconfirm: (r) => `是否确认删除字典「${(r as unknown as SysDictType).dictName}」？`,
+          popconfirm: r => `是否确认删除字典「${r.dictName}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => deleteDictType([(r as unknown as SysDictType).dictId]))
+            await removeAndRefresh(() => deleteDictType([r.dictId]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
-const {
-  searchModel,
-  tableData,
-  total,
-  loading,
-  fetchList,
-  handleSearch,
-  onPageChange,
-  onPageSizeChange,
-  formVisible,
-  formData,
-  isEdit,
-  submitting,
-  openCreate,
-  openEdit,
-  submitCreateOrUpdate,
-  removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toPageResult(await listDictType(query)),
-  defaults: extractSearchDefaults(searchFields),
-  buildQuery: splitDateRange,
-  formDefaults: () => extractFormDefaults(dictFields),
-})
-
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改字典类型' : '新增字典类型',
+  title: formTitle('字典类型'),
   width: 560,
   sections: [{
     type: 'form',
@@ -248,7 +247,7 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ status: '1' })
+  openCreate()
 }
 
 function openDictData(row: SysDictType) {
@@ -262,12 +261,7 @@ function openDictData(row: SysDictType) {
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '字典类型',
-    action: () => deleteDictType(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteDictType(ids as number[]), { label: '字典类型' })
 }
 
 async function handleSubmit() {

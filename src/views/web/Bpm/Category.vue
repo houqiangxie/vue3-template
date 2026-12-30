@@ -34,7 +34,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.id as number"
+      :row-key="(row: CategoryVO) => row.id"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -148,14 +148,14 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toBpmPageResult(await CategoryApi.getCategoryPage(buildBpmPageQuery(query))),
+} = useCrud<CategoryVO>({
+  fetcher: async query => toBpmPageResult<CategoryVO>(await CategoryApi.getCategoryPage(buildBpmPageQuery(query))),
   defaults: extractSearchDefaults(categoryFields),
   formDefaults: () => extractFormDefaults(categoryFields),
 })
@@ -170,31 +170,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<CategoryVO>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'bpm:category:update',
-          onClick: (r) => openEdit(r as unknown as CategoryVO),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'bpm:category:delete',
-          popconfirm: (r) => `是否确认删除分类「${(r as unknown as CategoryVO).name}」？`,
+          popconfirm: r => `是否确认删除分类「${r.name}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => CategoryApi.deleteCategory((r as unknown as CategoryVO).id))
+            await removeAndRefresh(() => CategoryApi.deleteCategory(r.id))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改流程分类' : '新增流程分类',
+  title: formTitle('流程分类'),
   width: 520,
   sections: [{
     type: 'form',
@@ -205,7 +205,7 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ status: 0, sort: 0 })
+  openCreate()
 }
 
 async function openSortModal() {

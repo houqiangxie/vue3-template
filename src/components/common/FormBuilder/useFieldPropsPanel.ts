@@ -1,3 +1,7 @@
+/**
+ * FieldPropsPanel 逻辑层：绑定/场景开关/联动/字典/表格列等全部写回 BuilderField。
+ * 面板 UI 在 FieldPropsPanel.vue；组件专属 bind 表单项在 ComponentBindExtras。
+ */
 import type { FieldBind, FieldOption, FormFieldConfig, SearchFieldConfig, TableFieldConfig } from '@/components/common/table/fieldSchema'
 import type { NaiveComponentName } from '@/components/common/table/fieldSchema'
 import { fetchDictOptions } from '@/hooks/useDict'

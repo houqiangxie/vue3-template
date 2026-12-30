@@ -1,3 +1,4 @@
+<!-- 树选项单节点（递归）；配合 TreeOptionsEditor -->
 <script setup lang="ts">
 import type { TreeOptionNode } from './TreeOptionsEditor.vue'
 import TreeOptionNodeItem from './TreeOptionNodeItem.vue'

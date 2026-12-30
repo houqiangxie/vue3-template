@@ -35,7 +35,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.id as number"
+      :row-key="(row: ProcessExpressionVO) => row.id"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -105,15 +105,15 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+} = useCrud<ProcessExpressionVO>({
   fetcher: async query =>
-    toBpmPageResult(await ProcessExpressionApi.getProcessExpressionPage(buildBpmPageQuery(query))),
+    toBpmPageResult<ProcessExpressionVO>(await ProcessExpressionApi.getProcessExpressionPage(buildBpmPageQuery(query))),
   defaults: extractSearchDefaults(expressionFields),
   formDefaults: () => extractFormDefaults(expressionFields),
 })
@@ -128,33 +128,33 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<ProcessExpressionVO>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'bpm:process-expression:update',
-          onClick: (r) => openEdit(r as unknown as ProcessExpressionVO),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'bpm:process-expression:delete',
-          popconfirm: (r) => `是否确认删除表达式「${(r as unknown as ProcessExpressionVO).name}」？`,
+          popconfirm: r => `是否确认删除表达式「${r.name}」？`,
           onClick: async (r) => {
             await removeAndRefresh(() =>
-              ProcessExpressionApi.deleteProcessExpression((r as unknown as ProcessExpressionVO).id),
+              ProcessExpressionApi.deleteProcessExpression(r.id),
             )
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改流程表达式' : '新增流程表达式',
+  title: formTitle('流程表达式'),
   width: 560,
   sections: [{
     type: 'form',
@@ -165,7 +165,7 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ status: 0 })
+  openCreate()
 }
 
 async function handleExport() {

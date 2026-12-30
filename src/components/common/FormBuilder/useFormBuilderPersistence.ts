@@ -1,3 +1,12 @@
+/**
+ * FormBuilder 本地草稿 + 撤销/重做
+ *
+ * - autoSave：防抖写入 local[STORAGE_KEY]（FormBuilderDraft v1）
+ * - history：属性连续编辑在 PERSIST_DEBOUNCE_MS 内合并为一步
+ * - undo / redo 恢复 fields + formSettings，并尽量保留选中 uid
+ *
+ * BPM 模式通常关闭 autoSave，改走后端 packBpmForm。
+ */
 import type { Ref } from 'vue'
 import { local } from 'ux-web-storage'
 import type { UnifiedFieldConfig } from '@/components/common/table/fieldSchema'

@@ -1,3 +1,9 @@
+/**
+ * FormBuilder 工具函数
+ * - uid / key 生成与校验
+ * - 组件能力探测（needsOptions、supportsMultiple…）供属性面板显隐
+ * - fieldRuntimeSignature：compile 缓存失效依据
+ */
 import type { NaiveComponentName, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import { resolveFieldComponentName } from '@/components/common/table/fieldAliases'
 import type { BuilderField } from './types'

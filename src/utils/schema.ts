@@ -8,4 +8,5 @@ export {
   extractSearchDefaults,
 } from '@/components/common/table/fieldSchema'
 
+export { defineTableActions } from '@/components/common/table/types'
 export { defineModal } from '@/components/common/modal/modalSchema'

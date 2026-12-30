@@ -1,12 +1,12 @@
 import type { Ref } from 'vue'
 import type { TableFilterState, TableSortState } from '@/components/common/table/types'
 
-export interface PageListResult<T = Record<string, unknown>> {
+export interface PageListResult<T = Record<string, any>> {
   rows: T[]
   total: number
 }
 
-export interface UsePageListOptions<T = Record<string, unknown>> {
+export interface UsePageListOptions<T = Record<string, any>> {
   /** 列表请求 */
   fetcher: (query: Record<string, unknown>) => Promise<PageListResult<T>>
   /** 搜索初始值（不含分页） */
@@ -36,13 +36,13 @@ export type PageSearchModel = Record<string, unknown> & {
 
 /**
  * 将分页接口响应（rows/total）转为 usePageList 所需结构
- * @example fetcher: async (q) => toPageResult(await listConfig(q))
+ * @example fetcher: async (q) => toPageResult<SysConfig>(await listConfig(q))
  */
-export function toPageResult(
-  res: { data?: { rows?: unknown[]; total?: number } | null },
-): PageListResult {
+export function toPageResult<T = Record<string, any>>(
+  res: { data?: { rows?: T[]; total?: number } | null },
+): PageListResult<T> {
   return {
-    rows: (res.data?.rows ?? []) as Record<string, unknown>[],
+    rows: (res.data?.rows ?? []) as T[],
     total: res.data?.total ?? 0,
   }
 }
@@ -51,7 +51,7 @@ export function toPageResult(
  * 标准分页列表：searchModel / fetchList / 分页切换
  * System CRUD 页优先使用，避免每页复制一套样板代码
  */
-export function usePageList<T extends Record<string, unknown> = Record<string, unknown>>(
+export function usePageList<T extends Record<string, any> = Record<string, any>>(
   options: UsePageListOptions<T>,
 ) {
   const {
@@ -182,7 +182,7 @@ export function usePageList<T extends Record<string, unknown> = Record<string, u
   }
 }
 
-/** 常见：搜索里的 dateRange → beginTime / endTime */
+/** 常见：搜索里的 dateRange → beginTime / endTime（配合 buildQuery） */
 export function splitDateRange(
   model: Record<string, unknown>,
   rangeKey = 'dateRange',
@@ -196,4 +196,20 @@ export function splitDateRange(
     query[endKey] = dateRange[1]
   }
   return query
+}
+
+/** 常见：接口 beginTime/endTime → 表单 dateRange（配合 mapToForm） */
+export function joinDateRange(
+  row: Record<string, unknown>,
+  rangeKey = 'dateRange',
+  beginKey = 'beginTime',
+  endKey = 'endTime',
+): Record<string, unknown> {
+  const { [beginKey]: begin, [endKey]: end, ...rest } = row
+  const next: Record<string, unknown> = { ...rest }
+  if (begin != null && end != null)
+    next[rangeKey] = [begin, end]
+  else if (begin != null || end != null)
+    next[rangeKey] = [begin ?? null, end ?? null]
+  return next
 }

@@ -1,3 +1,8 @@
+<!--
+ * 设计器右侧「字段属性」面板
+ * Tab：基础 / 控件 / 校验 / 联动 / 场景(form|search|table) / 高级 JSON
+ * 逻辑在 useFieldPropsPanel；写回 props.field（BuilderField 引用）。
+ -->
 <script setup lang="ts">
 import type { FieldOption } from '@/components/common/table/fieldSchema'
 import type { BuilderField } from './types'

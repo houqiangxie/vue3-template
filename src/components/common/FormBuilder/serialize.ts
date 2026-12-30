@@ -1,3 +1,14 @@
+/**
+ * FormBuilder 序列化 / 导入导出
+ *
+ * 方向：
+ * - 导入：JSON / defineFields 源码 → parseImportedFields → BuilderField（补 uid、_*）
+ * - 导出运行时结构：toExportFields（剥 uid/_*，写 visibleExpr 等）
+ * - 导出 TS 源码：serializeDefineFields → `export const xxxFields = defineFields([...])`
+ * - 画布：createFieldFromPalette / duplicateField
+ *
+ * 与 compile.ts 分工：serialize 负责持久化字符串；compile 负责预览时编译成函数。
+ */
 import type { FieldOption, FormFieldConfig, SearchFieldConfig, TableFieldConfig, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import type { BuilderField } from './types'
 import {
@@ -235,6 +246,10 @@ export function extractImportPayload(text: string): unknown {
   throw new Error('无法解析 JSON，请检查格式或使用 visibleExpr / hiddenExpr 字符串')
 }
 
+/**
+ * BuilderField[] → 可持久化的 UnifiedFieldConfig[]
+ * 去掉 uid/_*；表达式写入 form.*Expr（form===false 时挂顶层以免误启用表单场景）
+ */
 export function toExportFields(fields: BuilderField[]): UnifiedFieldConfig[] {
   return fields.map((field) => {
     const {
@@ -492,6 +507,7 @@ export function serializeField(field: BuilderField, indent = 2): string {
   return lines.join('\n')
 }
 
+/** 生成 `export const ${varName} = defineFields([...])` 源码字符串 */
 export function serializeDefineFields(fields: BuilderField[], varName = 'fields'): string {
   const body = fields.map(f => serializeField(f)).join(',\n')
   return `const ${varName} = defineFields([\n${body}\n])\n`

@@ -1,3 +1,7 @@
+<!--
+ * 场景级 bind 覆盖（form/search）：placeholder、disabled、multiple 等。
+ * 开关关闭时删除 scene.bind；托管键见 SCENE_BIND_MANAGED_KEYS。
+ -->
 <script setup lang="ts">
 import type { FieldBind } from '@/components/common/table/fieldSchema'
 import type { BuilderField } from './types'

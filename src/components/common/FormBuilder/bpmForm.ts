@@ -1,3 +1,12 @@
+/**
+ * BPM / 流程表单 与 FormBuilder 的桥接
+ *
+ * - BpmFormSettings：表单级布局与事件（对齐 FcDesigner / form-create）
+ * - packBpmForm / unpackBpmForm：设计器草稿 ↔ 后端 conf JSON
+ * - parseFormFields / listBpmFormFieldMeta：运行时解析字段元数据（打印、摘要等）
+ *
+ * 引擎标识 BPM_FORM_ENGINE = 'formBuilder'，用于区分旧 form-create 配置。
+ */
 import type { BuilderField } from './types'
 import { DISPLAY_ONLY_COMPONENTS } from '@/components/common/table/fieldSchema'
 import {
@@ -148,6 +157,7 @@ export type BpmFieldKind =
   | 'other'
 
 /** 是否为 FormBuilder 引擎存储的流程表单 */
+/** 是否为本引擎产出的 conf（含 engine 字段或 fields 结构） */
 export function isFormBuilderConf(conf: string | Record<string, any> | null | undefined): boolean {
   if (!conf)
     return false
@@ -257,6 +267,7 @@ export function resolveBpmFormSettings(
 }
 
 /** BuilderField → 后端 FormVO.conf / fields */
+/** 设计器状态 → 后端可存的 conf（含 engine / fields / option） */
 export function packBpmForm(
   fields: BuilderField[],
   formColsOrOptions: number | BpmFormPackOptions = 2,
@@ -307,6 +318,7 @@ export function toBpmFormSettings(unpacked: UnpackedBpmForm): BpmFormSettings {
 }
 
 /** 后端 FormVO → 设计器字段（兼容遗留 form-create 规则结构） */
+/** 后端 conf → 设计器可编辑的 settings + BuilderField[] */
 export function unpackBpmForm(
   conf: string | Record<string, any> | null | undefined,
   fields: Array<string | Record<string, any>> | null | undefined,

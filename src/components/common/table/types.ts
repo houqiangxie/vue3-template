@@ -79,6 +79,18 @@ export interface TableActionRenderContext<T = any> {
 /** 操作列 actions 回调：按行返回按钮配置 */
 export type TableActionsResolver<T = any> = (row: T) => TableActionItem<T>[]
 
+/**
+ * 为操作列标注行类型，避免业务页 `as unknown as SysXxx`
+ * @example actions: defineTableActions<SysPost>([{ onClick: (r) => openEdit(r) }])
+ */
+export function defineTableActions<T>(
+  actions: TableActionItem<T>[] | ((row: T) => TableActionItem<T>[]),
+): TableActionsResolver<T> {
+  if (typeof actions === 'function')
+    return actions
+  return () => actions
+}
+
 /** 列设置持久化项 */
 export interface ColSettingItem {
   key: string

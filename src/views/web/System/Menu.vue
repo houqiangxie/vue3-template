@@ -23,7 +23,7 @@
       :data="tableData"
       :fields="tableFields"
       :show-pagination="false"
-      :row-key="(row: Record<string, unknown>) => row.menuId as number"
+      :row-key="(row: SysMenu) => row.menuId"
       :loading="loading"
     />
 
@@ -333,26 +333,26 @@ const {
   handleSearch,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+} = useCrud<SysMenu>({
   mode: 'tree',
   fetcher: async () => {
     const { data } = await listMenu()
-    return (data ?? []) as unknown as Record<string, unknown>[]
+    return (data ?? []) as SysMenu[]
   },
   defaults: extractSearchDefaults(menuSearchFields),
   filter: (data, model) => {
-    let result = data as unknown as SysMenu[]
+    let result = data
     if (model.menuName)
-      result = filterTreeByKeyword(result as unknown as Record<string, unknown>[], String(model.menuName), 'menuName') as unknown as SysMenu[]
+      result = filterTreeByKeyword(result, String(model.menuName), 'menuName')
     if (model.status != null && model.status !== '')
-      result = filterTreeByStatus(result as unknown as Record<string, unknown>[], String(model.status)) as unknown as SysMenu[]
-    return result as unknown as Record<string, unknown>[]
+      result = filterTreeByStatus(result, String(model.status))
+    return result
   },
   formDefaults: () => extractFormDefaults(menuFormFields.value),
   immediate: false,
@@ -367,32 +367,32 @@ const tableFields = computed(() => [
     search: false,
     table: {
       width: 200,
-      fixed: 'right',
-      actions: () => [
+      fixed: 'right' as const,
+      actions: defineTableActions<SysMenu>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:menu:edit',
-          onClick: (r) => handleEdit(r as unknown as SysMenu),
+          onClick: r => handleEdit(r),
         },
         {
           key: 'add',
           label: '新增',
           type: 'info',
           permission: 'system:menu:add',
-          onClick: (r) => handleAdd(r as unknown as SysMenu),
+          onClick: r => handleAdd(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:menu:remove',
-          popconfirm: (r) => `是否确认删除菜单「${(r as unknown as SysMenu).menuName}」？`,
+          popconfirm: r => `是否确认删除菜单「${r.menuName}」？`,
           onClick: async (r) => {
             try {
               await removeAndRefresh(async () => {
-                await deleteMenu((r as unknown as SysMenu).menuId)
+                await deleteMenu(r.menuId)
                 await refreshParentOptions()
               })
             }
@@ -402,13 +402,13 @@ const tableFields = computed(() => [
             }
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改菜单' : '新增菜单',
+  title: formTitle('菜单'),
   width: 720,
   sections: [{
     type: 'form',
@@ -445,7 +445,7 @@ function handleAdd(parent?: SysMenu) {
 }
 
 function handleEdit(row: SysMenu) {
-  openEdit(row as unknown as Record<string, unknown>)
+  openEdit(row)
 }
 
 async function handleSubmit() {

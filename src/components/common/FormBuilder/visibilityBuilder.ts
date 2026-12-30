@@ -1,3 +1,9 @@
+/**
+ * 可视化联动 ↔ 表达式字符串
+ *
+ * VisibilityBuilder UI 编辑 rule → buildVisibilityExpr → `_visibleExpr` 等；
+ * 手写表达式改回可视化：tryParseVisibilityExpr / syncVisibilityRuleFromExpr。
+ */
 import type { VisibilityCondition, VisibilityRule } from './types'
 
 export const visibilityOperatorOptions = [

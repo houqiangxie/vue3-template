@@ -1,3 +1,6 @@
+<!--
+ * Cascader / TreeSelect 树形 options 可视化编辑（v-model 节点数组）。
+ -->
 <script setup lang="ts">
 import TreeOptionNodeItem from './TreeOptionNodeItem.vue'
 

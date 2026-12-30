@@ -1,3 +1,7 @@
+<!--
+ * 可视化联动条件编辑（且/或 + 字段比较）。
+ * target：visible | disabled | required → 写入对应 _*Rule，并 emit updateExpr。
+ -->
 <script setup lang="ts">
 import type { BuilderField, VisibilityRule } from './types'
 import { visibilityLogicOptions } from './constants'

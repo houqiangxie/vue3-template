@@ -1,3 +1,7 @@
+<!--
+ * 设计器「表单级」属性：列数、标签、尺寸、提交/重置按钮、全局事件函数体。
+ * 变更通过 update patch 抛出，由 Build.vue 合并进 formSettings。
+ -->
 <script setup lang="ts">
 import type { BpmFormSettings, FormLabelPlacement, FormSize } from './bpmForm'
 import { formLabelPlacementOptions, formSizeOptions } from './constants'

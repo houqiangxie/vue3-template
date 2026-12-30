@@ -1,3 +1,23 @@
+<!--
+ * CommonForm — 配置驱动的表单项渲染器（需放在外层 NForm 内）
+ *
+ * ┌─ 数据流 ─────────────────────────────────────────────────────────────┐
+ * │  fields(UnifiedFieldConfig) ─toFormConfig→ FormConfigItem[]          │
+ * │  或直接传 config（兼容旧用法，fields 优先）                           │
+ * │  → 按项 resolve* → FormItem + 控件，双向绑定 formModel                │
+ * └──────────────────────────────────────────────────────────────────────┘
+ *
+ * 能力概览（业务页一般只需传 fields / formModel，不必改本文件）：
+ * - 栅格布局：cols / span / colStart / columnGap
+ * - 显隐联动：hidden / visible（支持函数），可选 hiddenClear
+ * - 校验：required / pattern / patternType / minLength / maxLength / rules
+ * - 多 key 组合字段、自定义 render / slotName、控件具名 slot
+ * - 特殊控件：日期双字段、Checkbox/Radio 组、FormTable 明细表
+ * - 纯展示：FormDivider / FormAlert / FormHtml（不参与校验）
+ *
+ * 扩展点：props.components 注入业务组件；validators / messages 覆盖校验文案。
+ * 相关：table/fieldSchema.ts（统一字段模型）、SearchPanel、CommonTable。
+ -->
 <script setup lang="tsx">
 import type { Component, VNode } from 'vue'
 import type { FormItemRule } from 'naive-ui'
@@ -40,6 +60,7 @@ export type {
 /** @deprecated 请使用 FormConfigItem */
 export type ConfigItem = FormConfigItem
 
+/** ---------- 内置校验正则（可用 props.validators 覆盖/扩展） ---------- */
 const VALIDATE_REG = {
   default: /^.+$/,
   phone: /^[1][3,4,5,6,7,8,9][0-9]{9}$/,
@@ -63,10 +84,15 @@ const props = withDefaults(defineProps<{
   config?: FormConfigItem[]
   /** 统一字段配置，自动转换为表单 config */
   fields?: UnifiedFieldConfig[]
+  /** 栅格总列数（CSS grid），默认 2 */
   cols?: number
+  /** 字段 path 前缀；嵌套/明细表场景用于拼完整校验 path */
   basePath?: string
+  /** disabled 时隐藏输入框边框（只读展示风） */
   disabledHideBorder?: boolean
+  /** 业务侧注入/覆盖组件映射，key 与 component 名一致 */
   components?: Record<string, Component>
+  /** 扩展 patternType → RegExp */
   validators?: Record<string, RegExp>
   messages?: FormMessages
   disabled?: boolean
@@ -76,6 +102,7 @@ const props = withDefaults(defineProps<{
   labelSuffix?: string
   columnGap?: string
   rowGap?: string
+  /** 弹窗等紧凑场景：透底、缩小内边距 */
   compact?: boolean
   /** 区块标题（纯展示，不影响校验） */
   title?: string
@@ -103,10 +130,13 @@ const props = withDefaults(defineProps<{
   hiddenClear: false,
   showFeedback: true,
 })
-
-/** CommonForm 是表单项渲染器，需放在 NForm 内；多个实例共享同一 formModel，一次 validate 即可 */
+/**
+ * 表单数据模型（v-model:formModel）
+ * 本组件只渲染 FormItem，不包外层 Form；多个 CommonForm 可共享同一 model，由外层一次 validate。
+ */
 const formModel = defineModel<Record<string, unknown>>('formModel', { required: true })
 
+/** fields 优先，否则走旧 config */
 const resolvedConfig = computed(() => {
   if (props.fields?.length)
     return toFormConfig(props.fields) as FormConfigItem[]
@@ -115,11 +145,13 @@ const resolvedConfig = computed(() => {
 
 const slots = useSlots()
 
+/** ---------- 组件注册与控件分类 ---------- */
 const THEME_OVERRIDES = {
   common: { iconColorDisabled: 'rgba(209, 209, 209, 0)' },
   Input: { borderDisabled: 'none' },
 }
 
+/** 异步业务/设计器组件；基础表单项见 formFieldComponents */
 const CUSTOM_COMPONENTS: Record<string, Component> = {
   file: defineAsyncComponent(() => import('@/components/common/UploadFile.vue')),
   UploadFile: defineAsyncComponent(() => import('@/components/common/UploadFile.vue')),
@@ -136,6 +168,7 @@ const CUSTOM_COMPONENTS: Record<string, Component> = {
   FormTable: defineAsyncComponent(() => import('@/components/common/FormBuilder/FormTable.vue')),
 }
 
+/** 默认开启 clearable 的控件（中性名；含历史重复项兼容） */
 const COMPONENTS_WITH_CLEARABLE = new Set([
   'Input', 'Select', 'DatePicker', 'TimePicker', 'InputNumber', 'Cascader', 'TreeSelect',
   'AutoComplete', 'Mention', 'ColorPicker',
@@ -143,12 +176,18 @@ const COMPONENTS_WITH_CLEARABLE = new Set([
   'NAutoComplete', 'NMention', 'NColorPicker', 'DeptSelect', 'IconSelect',
 ])
 
+/** 需要把 item.type 透传为控件 type 的组件 */
 const COMPONENTS_WITH_TYPE = new Set(['Input', 'NInput'])
 
+/** 日期/时间：走 bindDateModel（额外写入 key+suffix 时间戳字段） */
 const DATE_COMPONENTS = new Set(['DatePicker', 'TimePicker', 'NDatePicker', 'NTimePicker'])
 
 const fallbackInput = () => formFieldComponents.NInput ?? formFieldComponents.Input
 
+/**
+ * bind 中的「元数据」键：只参与表单逻辑，不透传到控件 props。
+ * 其余 bind 字段原样落到控件上（placeholder、clearable 覆盖等）。
+ */
 const BIND_META_KEYS = new Set([
   'required', 'hidden', 'visible', 'hiddenClear', 'notValidate', 'defaultValue', 'message', 'label', 'title',
   'pattern', 'patternType', 'fileType', 'extendRule', 'extendRules', 'rules',
@@ -157,8 +196,10 @@ const BIND_META_KEYS = new Set([
 
 const warnedComponents = new Set<string>()
 const warnedPaths = new Set<string>()
+/** 记录各 path 上一轮是否隐藏，用于检测「刚变为隐藏」时触发 hiddenClear */
 const hiddenStateMap = new Map<string, boolean>()
 
+/** 合并顺序：基础表单项 → 自定义异步组件 → 业务 props.components（后者覆盖） */
 const componentMap = computed(() => ({
   ...formFieldComponents,
   ...CUSTOM_COMPONENTS,
@@ -186,11 +227,16 @@ const gridStyle = computed(() => ({
   rowGap: props.rowGap,
 }))
 
+/** 透传给每个 FormItem 的默认 bindItem（labelWidth / 必填星号等） */
 const defaultBindItem = computed(() => ({
   ...(props.labelWidth !== undefined ? { labelWidth: props.labelWidth } : {}),
   ...(props.showRequireMark !== undefined ? { showRequireMark: props.showRequireMark } : {}),
 }))
 
+/**
+ * 多 key 字段时，component / bind / options 等可为数组，按 index 取对应项。
+ * 普通字段传标量即可。
+ */
 function resolveArrayValue<T>(value: T | T[] | undefined, index?: number, fallback?: T): T | undefined {
   if (index !== undefined && Array.isArray(value))
     return value[index] ?? fallback
@@ -207,6 +253,7 @@ function patternMessage(label: string) {
   return props.messages.pattern?.(label) ?? `${label}格式不正确`
 }
 
+/** ---------- 字段配置解析（支持多 key 数组字段） ---------- */
 function resolveBind(item: FormConfigItem, index?: number): FieldBind {
   return resolveArrayValue(item.bind, index, {})!
 }
@@ -252,10 +299,12 @@ function resolveEvents(item: FormConfigItem, index?: number): Record<string, (..
   return resolveArrayValue(item.on, index, {})!
 }
 
+/** Form 校验 path = basePath + key */
 function resolveFieldPath(item: FormConfigItem, index?: number): string {
   return props.basePath + resolveFieldKey(item, index)
 }
 
+/** Vue 列表 key：优先 id，多 key 组用 __group__ 前缀 */
 function resolveItemKey(item: FormConfigItem, index?: number): string {
   if (item.id)
     return item.id
@@ -272,6 +321,8 @@ function isEmptyValue(val: unknown): boolean {
   return false
 }
 
+/** ---------- 显隐联动 + hiddenClear ---------- */
+/** 优先级：visible 有值则以其为准（false=隐藏）；否则看 hidden */
 function resolveHidden(hidden: HiddenValue | undefined): boolean {
   if (hidden === undefined)
     return false
@@ -339,6 +390,7 @@ function trackFieldHiddenClear(item: FormConfigItem, fieldKey: string, index?: n
   const hidden = isHidden(item, bind, index)
   const wasHidden = hiddenStateMap.get(path) ?? false
   hiddenStateMap.set(path, hidden)
+  // 仅在「显示 → 隐藏」边沿清空，避免重复赋值
   if (hidden && !wasHidden && shouldClearOnHidden(item, index))
     clearFieldValue(fieldKey, item, index)
 }
@@ -349,6 +401,7 @@ watch(
   { deep: true, immediate: true },
 )
 
+/** ---------- 组件解析 / 控件 props / 校验规则 ---------- */
 function resolveComponent(componentName: string): Component {
   const map = componentMap.value
   const component = map[componentName]
@@ -373,6 +426,7 @@ function warnDuplicatePath(path: string) {
   warnedPaths.add(path)
 }
 
+/** 剥离元数据后，剩余键作为控件 props */
 function pickControlBind(bind: FieldBind): Record<string, unknown> {
   const controlBind: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(bind)) {
@@ -382,6 +436,7 @@ function pickControlBind(bind: FieldBind): Record<string, unknown> {
   return controlBind
 }
 
+/** required / disabled 等支持布尔或依赖 model 的函数 */
 function resolveDynamicFlag(
   value: boolean | ((model: Record<string, unknown>) => boolean) | undefined,
   fallback = false,
@@ -410,6 +465,7 @@ function resolveControlState(bind: FieldBind) {
   }
 }
 
+/** 推断 Element Plus / Naive rule.type，避免数组字段按 string 校验失败 */
 function inferFieldType(item: FormConfigItem, value: unknown, componentName: string): FormItemRule['type'] {
   const bind = resolveBind(item)
   const name = resolveFieldComponentName(componentName) || componentName
@@ -437,6 +493,11 @@ function inferFieldType(item: FormConfigItem, value: unknown, componentName: str
   }
 }
 
+/**
+ * 生成 FormItem.rule：
+ * 隐藏 / notValidate → 恒 true；否则 required + 可选 pattern / 长度 / extendRules。
+ * bind.rules 存在时完全自定义，跳过内置拼装。
+ */
 function setRule(item: FormConfigItem, index?: number): FormItemRule | FormItemRule[] {
   const bind = resolveBind(item, index)
 
@@ -520,6 +581,7 @@ function setRule(item: FormConfigItem, index?: number): FormItemRule | FormItemR
   return rules
 }
 
+/** 仅在 model[key] === undefined 时写入默认值，不覆盖已有数据 */
 function initDefaultValues(items: FormConfigItem[]) {
   const model = formModel.value
   for (const item of items) {
@@ -548,6 +610,7 @@ function hasCustomRender(item: FormConfigItem, bind: FieldBind) {
   return !!(bind.render ?? item.render ?? bind.slotName)
 }
 
+/** CSS grid：span 跨列；colStart 指定起始列（1-based） */
 function fieldGridStyle(item: FormConfigItem) {
   const span = item.span ? Math.min(item.span, props.cols) : 1
   const colStart = item.colStart
@@ -596,6 +659,9 @@ function renderLabel(item: FormConfigItem, bind: FieldBind) {
   )
 }
 
+/** ---------- 控件渲染 ---------- */
+
+/** 控件具名插槽（如 Select 的 option 插槽），fn(item, model, curValue) */
 function renderControlSlots(
   slotDef: FormConfigItem['slot'],
   item: FormConfigItem,
@@ -613,6 +679,7 @@ function renderControlSlots(
   return Object.keys(slotRenderers).length ? slotRenderers : undefined
 }
 
+/** Checkbox / Radio / RadioButton：选项栅格排布在 Group 内 */
 function renderGroupControl(
   item: FormConfigItem,
   bind: FieldBind,
@@ -659,6 +726,10 @@ function resolveGroupType(componentName: string, bind: FieldBind): 'Checkbox' | 
   return null
 }
 
+/**
+ * 渲染单个控件（不含 FormItem 外壳）
+ * 分支：组控件 → 日期双绑定 → FormTable 明细 → 普通 bindModel
+ */
 function renderFieldControl(item: FormConfigItem, index?: number) {
   const bind = resolveBind(item, index)
   const fieldKey = resolveFieldKey(item, index)
@@ -702,8 +773,7 @@ function renderFieldControl(item: FormConfigItem, index?: number) {
       </Component>
     )
   }
-
-  // 明细表：值为对象数组，行内再套 CommonForm
+  // 明细表：值为对象数组，行内再套 CommonForm（pathKey 继承 basePath）
   if (componentName === 'FormTable') {
     if (!Array.isArray(model[fieldKey]))
       model[fieldKey] = []
@@ -729,6 +799,7 @@ function renderFieldControl(item: FormConfigItem, index?: number) {
   )
 }
 
+/** bind.render 或父级具名插槽 slotName；异常时开发态打日志并显示占位 */
 function safeRenderCustomContent(item: FormConfigItem, bind: FieldBind) {
   const fieldKey = resolveFieldKey(item)
   const renderFn = bind.render ?? item.render
@@ -748,6 +819,7 @@ function safeRenderCustomContent(item: FormConfigItem, bind: FieldBind) {
   return null
 }
 
+/** 统一组装 FormItem（path / rule / 栅格 / feedback） */
 function renderStandardFormItem(
   item: FormConfigItem,
   options: {
@@ -789,6 +861,13 @@ function isDisplayOnlyField(item: FormConfigItem, index?: number) {
   return DISPLAY_ONLY_COMPONENTS.has(resolveComponentName(item, index))
 }
 
+/**
+ * 渲染完整表单项。分支顺序：
+ * 1. hidden → null
+ * 2. 多 key 组合（非 nested）→ 外层一组 label，内层拆成子 FormItem
+ * 3. 自定义 render/slot → 自定义内容
+ * 4. 标准控件
+ */
 function renderFormField(item: FormConfigItem, nested = false) {
   const bind = resolveBind(item)
   const bindItem = resolveBindItem(item)
@@ -868,7 +947,9 @@ function renderFormField(item: FormConfigItem, nested = false) {
   })
 }
 
+/** ---------- 根渲染 & 对外 API ---------- */
 function RenderRoot() {
+  // 每次渲染清空重复 path 检测集合，避免热更新后误报
   if (import.meta.env.DEV)
     warnedPaths.clear()
 
@@ -905,6 +986,7 @@ function RenderRoot() {
   )
 }
 
+/** 收集当前可见、可校验字段的 path（供外层 Form 或调试用） */
 function collectFieldPaths(items: FormConfigItem[] = resolvedConfig.value, prefix = props.basePath): string[] {
   const paths: string[] = []
   for (const item of items) {

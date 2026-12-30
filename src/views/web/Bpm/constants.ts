@@ -64,7 +64,7 @@ export function buildBpmPageQuery(model: Record<string, unknown>) {
  * - 若依/本仓库：{ rows, total }
  * - 未解包：{ data: { list|rows, total } }
  */
-export function toBpmPageResult(data: unknown) {
+export function toBpmPageResult<T = Record<string, any>>(data: unknown): { rows: T[], total: number } {
   const raw = data as Record<string, unknown> | null | undefined
   const page = (
     raw
@@ -74,7 +74,7 @@ export function toBpmPageResult(data: unknown) {
     : ((raw?.data as Record<string, unknown> | undefined) ?? {})
   const list = page.list ?? page.rows
   return {
-    rows: (Array.isArray(list) ? list : []) as Record<string, unknown>[],
+    rows: (Array.isArray(list) ? list : []) as T[],
     total: Number(page.total ?? 0) || 0,
   }
 }

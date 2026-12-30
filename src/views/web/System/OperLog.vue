@@ -30,7 +30,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.operId as number"
+      :row-key="(row: SysOperLog) => row.operId"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -172,6 +172,9 @@ const { hasPermission } = usePermission()
 const { confirmDanger, confirmBatchDelete } = useConfirm()
 const message = useMessage()
 const checkedIds = ref<Array<string | number>>([])
+function clearChecked() {
+  checkedIds.value = []
+}
 
 const logFields = defineFields([
   {
@@ -266,10 +269,11 @@ const {
   handleSearch,
   onPageChange,
   onPageSizeChange,
-} = usePageList({
-  fetcher: async query => toPageResult(await listOperLog(query)),
+} = usePageList<SysOperLog>({
+  fetcher: async query => toPageResult<SysOperLog>(await listOperLog(query)),
   defaults: extractSearchDefaults(logFields),
   buildQuery: splitDateRange,
+  onFetched: clearChecked,
 })
 
 const tableFields = computed(() => [
@@ -282,14 +286,14 @@ const tableFields = computed(() => [
     table: {
       width: 80,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysOperLog>([
         {
           key: 'detail',
           label: '详细',
           type: 'primary',
-          onClick: (r) => openDetail(r as unknown as SysOperLog),
+          onClick: r => openDetail(r),
         },
-      ],
+      ]),
     },
   },
 ])
@@ -340,7 +344,10 @@ function handleDelete() {
     count: checkedIds.value.length,
     label: '日志',
     action: () => deleteOperLog(checkedIds.value as number[]),
-    onDone: fetchList,
+    onDone: async () => {
+      clearChecked()
+      await fetchList()
+    },
   })
 }
 

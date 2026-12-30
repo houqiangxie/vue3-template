@@ -2,6 +2,10 @@ import type { Ref } from 'vue'
 
 /**
  * SearchPanel 折叠行高测量与展开状态
+ *
+ * - measureRowHeight：量首个 .search-field-wrap 高度 → oneRowHeight（折叠裁切用）
+ * - isCollapsedLayout：未 alwaysExpanded 且未 expanded
+ * - 测量中 isMeasuring=true，避免裁切高度为 0 闪烁
  */
 export function useSearchPanelCollapse(options: {
   fieldsRef: Ref<HTMLElement | undefined>

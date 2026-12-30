@@ -49,7 +49,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.dictCode as number"
+      :row-key="(row: SysDictData) => row.dictCode"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -83,8 +83,7 @@ import { usePermission } from '@/hooks/usePermission'
 const route = useRoute()
 const router = useRouter()
 const { hasPermission } = usePermission()
-const { message, confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
+const { message } = useConfirm()
 
 const dictId = computed(() => Number(route.query.dictId || 0))
 const currentDictType = ref(String(route.query.dictType || ''))
@@ -177,39 +176,6 @@ const dataFields = defineFields([
   },
 ])
 
-const tableFields = computed(() => [
-  ...dataFields.filter(f => f.table !== false),
-  {
-    key: 'actions',
-    label: '操作',
-    form: false,
-    search: false,
-    table: {
-      width: 140,
-      fixed: 'right' as const,
-      actions: () => [
-        {
-          key: 'edit',
-          label: '修改',
-          type: 'primary',
-          permission: 'system:dict:edit',
-          onClick: (r) => openEdit(r as unknown as SysDictData),
-        },
-        {
-          key: 'delete',
-          label: '删除',
-          type: 'error',
-          permission: 'system:dict:remove',
-          popconfirm: (r) => `是否确认删除字典数据「${(r as unknown as SysDictData).dictLabel}」？`,
-          onClick: async (r) => {
-            await removeAndRefresh(() => deleteDictData([(r as unknown as SysDictData).dictCode]))
-          },
-        },
-      ],
-    },
-  },
-])
-
 const {
   searchModel,
   tableData,
@@ -221,13 +187,15 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
+  checkedIds,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+  removeBatchAndRefresh,
+} = useCrud<SysDictData>({
   fetcher: async (query) => {
     const { pageNum, pageSize, dictType, dictLabel, status } = query
     const params: Record<string, unknown> = { pageNum, pageSize, dictType }
@@ -238,7 +206,7 @@ const {
     const res = await listDictData(params)
     if (dictType)
       currentDictType.value = String(dictType)
-    return toPageResult(res)
+    return toPageResult<SysDictData>(res)
   },
   defaults: {
     dictType: currentDictType.value,
@@ -249,8 +217,41 @@ const {
   immediate: false,
 })
 
+const tableFields = computed(() => [
+  ...dataFields.filter(f => f.table !== false),
+  {
+    key: 'actions',
+    label: '操作',
+    form: false,
+    search: false,
+    table: {
+      width: 140,
+      fixed: 'right' as const,
+      actions: defineTableActions<SysDictData>([
+        {
+          key: 'edit',
+          label: '修改',
+          type: 'primary',
+          permission: 'system:dict:edit',
+          onClick: r => openEdit(r),
+        },
+        {
+          key: 'delete',
+          label: '删除',
+          type: 'error',
+          permission: 'system:dict:remove',
+          popconfirm: r => `是否确认删除字典数据「${r.dictLabel}」？`,
+          onClick: async (r) => {
+            await removeAndRefresh(() => deleteDictData([r.dictCode]))
+          },
+        },
+      ]),
+    },
+  },
+])
+
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改字典数据' : '新增字典数据',
+  title: formTitle('字典数据'),
   width: 560,
   sections: [{
     type: 'form',
@@ -328,12 +329,7 @@ function handleAdd() {
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '字典数据',
-    action: () => deleteDictData(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteDictData(ids as number[]), { label: '字典数据' })
 }
 
 async function handleSubmit() {

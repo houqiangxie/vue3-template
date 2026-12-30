@@ -25,7 +25,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.id as number"
+      :row-key="(row: ProcessListenerVO) => row.id"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -126,15 +126,15 @@ const {
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
+} = useCrud<ProcessListenerVO>({
   fetcher: async query =>
-    toBpmPageResult(await ProcessListenerApi.getProcessListenerPage(buildBpmPageQuery(query))),
+    toBpmPageResult<ProcessListenerVO>(await ProcessListenerApi.getProcessListenerPage(buildBpmPageQuery(query))),
   defaults: extractSearchDefaults(listenerFields),
   formDefaults: () => extractFormDefaults(listenerFields),
 })
@@ -149,33 +149,33 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<ProcessListenerVO>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'bpm:process-listener:update',
-          onClick: (r) => openEdit(r as unknown as ProcessListenerVO),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'bpm:process-listener:delete',
-          popconfirm: (r) => `是否确认删除监听器「${(r as unknown as ProcessListenerVO).name}」？`,
+          popconfirm: r => `是否确认删除监听器「${r.name}」？`,
           onClick: async (r) => {
             await removeAndRefresh(() =>
-              ProcessListenerApi.deleteProcessListener((r as unknown as ProcessListenerVO).id),
+              ProcessListenerApi.deleteProcessListener(r.id),
             )
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改流程监听器' : '新增流程监听器',
+  title: formTitle('流程监听器'),
   width: 600,
   sections: [{
     type: 'form',

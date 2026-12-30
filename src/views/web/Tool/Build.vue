@@ -1,3 +1,11 @@
+<!--
+ * 表单设计器页面（工具 / BPM 共用）
+ *
+ * 布局：左组件面板 → 中画布(拖拽/栅格) → 右属性(字段|表单级)
+ * 核心模块：FormBuilder/*（serialize / compile / persistence / exportCrud / bpmForm）
+ * 导出：defineFields 源码、CRUD zip、BPM packBpmForm
+ * 预览字段：getRuntimeField → CommonForm（与业务运行时一致）
+ -->
 <template>
   <div class="form-builder" :class="{ 'is-bpm': bpmMode }">
     <header class="form-builder__toolbar">

@@ -47,6 +47,9 @@ import { usePermission } from '@/hooks/usePermission'
 const { hasPermission } = usePermission()
 const { confirmDanger, confirmBatchDelete } = useConfirm()
 const checkedIds = ref<Array<string | number>>([])
+function clearChecked() {
+  checkedIds.value = []
+}
 
 const logFields = defineFields([
   {
@@ -132,6 +135,7 @@ const {
 } = usePageList({
   fetcher: async query => toPageResult(await listLogininfor(query)),
   defaults: extractSearchDefaults(logFields),
+  onFetched: clearChecked,
 })
 
 const tableFields = computed(() => [...logFields])
@@ -141,7 +145,10 @@ function handleDelete() {
     count: checkedIds.value.length,
     label: '日志',
     action: () => deleteLogininfor(checkedIds.value as number[]),
-    onDone: fetchList,
+    onDone: async () => {
+      clearChecked()
+      await fetchList()
+    },
   })
 }
 

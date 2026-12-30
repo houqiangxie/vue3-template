@@ -1,3 +1,14 @@
+/**
+ * 属性面板「已可视化管理」的键集合 + 高级 JSON 合并
+ *
+ * 用途：SceneExtraJsonEditor 编辑「未托管」扩展配置时，
+ * 避免覆盖面板已管理的 key；导入/导出时 prune 空对象。
+ *
+ * 分层：COMMON_MANAGED_BIND_KEYS（公共）
+ *      → COMPONENT_MANAGED_BIND_KEYS（按组件）
+ *      → FORM/SEARCH/TABLE_MANAGED_KEYS（场景 Tab）
+ *      → SCENE_BIND_MANAGED_KEYS（场景内 bind 覆盖）
+ */
 import type { FieldBind, FormFieldConfig, SearchFieldConfig, TableFieldConfig, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import { TABLE_COLUMN_HANDLED_KEYS } from '@/components/common/table/fieldSchema'
 

@@ -39,7 +39,7 @@
       :page="searchModel.pageNum as number"
       :page-size="searchModel.pageSize as number"
       :item-count="total"
-      :row-key="(row: Record<string, unknown>) => row.configId as number"
+      :row-key="(row: SysConfig) => row.configId"
       :loading="loading"
       @update:page="onPageChange"
       @update:page-size="onPageSizeChange"
@@ -63,8 +63,7 @@ import { configTypeOptions } from './constants'
 import { usePermission } from '@/hooks/usePermission'
 
 const { hasPermission } = usePermission()
-const { message, confirmBatchDelete } = useConfirm()
-const checkedIds = ref<Array<string | number>>([])
+const { message } = useConfirm()
 
 const searchFields = defineFields([
   {
@@ -169,20 +168,21 @@ const {
   tableData,
   total,
   loading,
-  fetchList,
   handleSearch,
   onPageChange,
   onPageSizeChange,
   formVisible,
   formData,
-  isEdit,
+  formTitle,
   submitting,
   openCreate,
   openEdit,
+  checkedIds,
   submitCreateOrUpdate,
   removeAndRefresh,
-} = useCrud({
-  fetcher: async query => toPageResult(await listConfig(query)),
+  removeBatchAndRefresh,
+} = useCrud<SysConfig>({
+  fetcher: async query => toPageResult<SysConfig>(await listConfig(query)),
   defaults: extractSearchDefaults(searchFields),
   buildQuery: splitDateRange,
   formDefaults: () => extractFormDefaults(configFields),
@@ -198,31 +198,31 @@ const tableFields = computed(() => [
     table: {
       width: 140,
       fixed: 'right' as const,
-      actions: () => [
+      actions: defineTableActions<SysConfig>([
         {
           key: 'edit',
           label: '修改',
           type: 'primary',
           permission: 'system:config:edit',
-          onClick: (r) => openEdit(r as unknown as SysConfig),
+          onClick: r => openEdit(r),
         },
         {
           key: 'delete',
           label: '删除',
           type: 'error',
           permission: 'system:config:remove',
-          popconfirm: (r) => `是否确认删除参数「${(r as unknown as SysConfig).configName}」？`,
+          popconfirm: r => `是否确认删除参数「${r.configName}」？`,
           onClick: async (r) => {
-            await removeAndRefresh(() => deleteConfig([(r as unknown as SysConfig).configId]))
+            await removeAndRefresh(() => deleteConfig([r.configId]))
           },
         },
-      ],
+      ]),
     },
   },
 ])
 
 const formModalConfig = computed(() => defineModal({
-  title: isEdit.value ? '修改参数' : '新增参数',
+  title: formTitle('参数'),
   width: 560,
   sections: [{
     type: 'form',
@@ -233,16 +233,11 @@ const formModalConfig = computed(() => defineModal({
 }))
 
 function handleAdd() {
-  openCreate({ configType: 'N' })
+  openCreate()
 }
 
 function handleBatchDelete() {
-  confirmBatchDelete({
-    count: checkedIds.value.length,
-    label: '参数',
-    action: () => deleteConfig(checkedIds.value as number[]),
-    onDone: fetchList,
-  })
+  removeBatchAndRefresh(ids => deleteConfig(ids as number[]), { label: '参数' })
 }
 
 async function handleRefreshCache() {

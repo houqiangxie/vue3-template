@@ -1,5 +1,18 @@
+/**
+ * FormBuilder 设计器类型
+ *
+ * 数据流（views/web/Tool/Build.vue）：
+ *   组件面板 PaletteItem → BuilderField（带 uid / _* 设计器态）
+ *   → 画布预览 compileFieldForRuntime → UnifiedFieldConfig（运行时）
+ *   → 导出 toExportFields / serializeDefineFields → 业务页 defineFields
+ *
+ * _* 前缀字段仅设计器内存使用；导出时落到 form.visibleExpr 等或顶层。
+ * 相关：serialize.ts / compile.ts / bpmForm.ts / exportCrud.ts
+ */
 import type { FormFieldConfig, NaiveComponentName, SearchFieldConfig, TableFieldConfig, UnifiedFieldConfig } from '@/components/common/table/fieldSchema'
 import type { BpmFormSettings } from './bpmForm'
+
+/** ---------- 可视化联动规则（VisibilityBuilder） ---------- */
 
 export type VisibilityOperator = 'eq' | 'neq' | 'truthy' | 'empty' | 'gt' | 'lt' | 'includes'
 
@@ -14,6 +27,10 @@ export interface VisibilityRule {
   conditions: VisibilityCondition[]
 }
 
+/**
+ * 设计器内字段 = UnifiedFieldConfig + uid + 设计器私有态（_*）
+ * 预览走 compile；导出走 toExportFields（剥 uid / _*，写回 Expr）
+ */
 export interface BuilderField extends UnifiedFieldConfig {
   uid: string
   /** 设计器内存储的 visible 表达式，导出为 visibleExpr */
@@ -34,12 +51,13 @@ export interface BuilderField extends UnifiedFieldConfig {
   _renderExpr?: string
   /** onChange 函数体，导出为 onChangeExpr */
   _onChangeExpr?: string
-  /** 关闭场景开关时暂存配置，仅设计器内使用 */
+  /** 关闭场景开关时暂存配置，仅设计器内使用（再打开可恢复） */
   _formBackup?: FormFieldConfig
   _searchBackup?: SearchFieldConfig
   _tableBackup?: TableFieldConfig
 }
 
+/** 左侧组件面板单项 */
 export interface PaletteItem {
   label: string
   component: NaiveComponentName
@@ -51,7 +69,7 @@ export interface PaletteGroup {
   items: PaletteItem[]
 }
 
-/** v1：fields 为设计器 BuilderField（含 uid / _*）；无 version 为旧版导出结构 */
+/** 本地草稿结构；v1：fields 为 BuilderField；无 version 为旧版 */
 export interface FormBuilderDraft {
   version?: number
   fields: BuilderField[] | UnifiedFieldConfig[]

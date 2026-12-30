@@ -1,3 +1,21 @@
+<!--
+ * CommonModal — 配置驱动弹窗（编辑/详情/确认）
+ *
+ * ┌─ 用法 ───────────────────────────────────────────────────────────────┐
+ * │  defineModal({ title, sections }) → :config                          │
+ * │  或直接传 title / sections / #default                                │
+ * │  v-model 控制显隐；v-model:formModel 与表单区块共享数据               │
+ * └──────────────────────────────────────────────────────────────────────┘
+ *
+ * sections 类型：
+ * - form：包一层 NForm + CommonForm（可多段，共用 formModel / 一次 validate）
+ * - table：CommonTable；动态数据用 tableData[section.key]
+ * - render / slot：自定义内容
+ *
+ * 确定流程：表单校验 → beforeConfirm → emit('confirm', { formModel })
+ * 无 sections 时走默认插槽，可完全自定义 body。
+ * 相关：modalSchema.ts、CommonForm、CommonTable。
+ -->
 <script setup lang="ts">
 import type { FormInst } from 'naive-ui'
 import { NButton, NForm, NModal, NSpace } from 'naive-ui'
@@ -7,6 +25,7 @@ import type { ModalConfig, ModalSection } from './modalSchema'
 import { hexLuminance, resolveCustomBg } from '@/utils/layout'
 import { compensateViewportCssSize } from '@/utils/bodyZoom'
 
+/** ---------- 主题头部背景（跟随项目设置） ---------- */
 const settingStore = useProjectSettingStore()
 
 const modalHeaderBg = computed(() =>
@@ -20,6 +39,7 @@ const modalHeaderOnDark = computed(() => {
   const bg = modalHeaderBg.value
   return !!bg && hexLuminance(bg) < 0.45
 })
+/** type:'render' 用：把函数渲染结果挂成子组件 */
 
 const modalHeaderStyle = computed(() => {
   const bg = modalHeaderBg.value
@@ -43,6 +63,7 @@ const modalHeaderClass = computed(() => {
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
+  /** defineModal 产出；与散装 props 合并，散装优先 */
   config?: ModalConfig
   title?: string
   description?: string
@@ -53,9 +74,14 @@ const props = withDefaults(defineProps<{
   confirmText?: string
   cancelText?: string
   loading?: boolean
+  /** 优先于 config.sections；空数组则回退 config */
   sections?: ModalSection[]
+  /** 表格区块动态数据：key → 行数组 */
   tableData?: Record<string, Record<string, unknown>[]>
+  /** 校验通过后、emit confirm 前的钩子；返回 false 中止 */
   beforeConfirm?: () => boolean | Promise<boolean>
+  /** 查看模式：表单只读，并隐藏确定按钮 */
+  readonly?: boolean
 }>(), {
   confirmText: '确定',
   cancelText: '取消',
@@ -63,9 +89,12 @@ const props = withDefaults(defineProps<{
   showFooter: null,
   sections: () => [],
   tableData: () => ({}),
+  readonly: false,
 })
 
+/** 与业务页 v-model:show / NModal 对齐 */
 const show = defineModel<boolean>('show', { default: false })
+/** 所有 form 区块共享；确定时随 confirm 一并抛出 */
 const formModel = defineModel<Record<string, unknown>>('formModel', { default: () => ({}) })
 
 const emit = defineEmits<{
@@ -79,6 +108,8 @@ const attrs = useAttrs()
 const slots = useSlots()
 const formRef = ref<FormInst | null>(null)
 
+/** ---------- 配置归一（props 覆盖 config） ---------- */
+
 const title = computed(() => props.title ?? props.config?.title)
 const description = computed(() => props.description ?? props.config?.description)
 const showFooter = computed(() => {
@@ -87,8 +118,16 @@ const showFooter = computed(() => {
   return props.config?.showFooter ?? true
 })
 const confirmText = computed(() => props.confirmText ?? props.config?.confirmText ?? '确定')
-const cancelText = computed(() => props.cancelText ?? props.config?.cancelText ?? '取消')
+const cancelText = computed(() => {
+  if (props.cancelText)
+    return props.cancelText
+  if (props.readonly)
+    return props.config?.cancelText ?? '关闭'
+  return props.config?.cancelText ?? '取消'
+})
+const showConfirm = computed(() => !props.readonly)
 const sections = computed(() => (props.sections.length ? props.sections : (props.config?.sections ?? [])))
+/** form 段单独包进一个 Form，便于统一 validate */
 const formSections = computed(() => sections.value.filter(s => s.type === 'form'))
 const bodySections = computed(() => sections.value.filter(s => s.type !== 'form'))
 const hasConfiguredSections = computed(() => sections.value.length > 0)
@@ -100,10 +139,14 @@ function toCssSize(value: number | string) {
   // body.zoom 下 vh/vw 需除以 --app-body-zoom，否则弹窗可视高度偏小
   return compensateViewportCssSize(String(value))
 }
+/** ---------- 确认 / 取消 / 对外 API ---------- */
+
+/** tableData[key] 优先，否则用 section 内静态 data */
 
 const modalStyle = computed(() => ({
   width: toCssSize(props.width ?? props.config?.width ?? 640),
 }))
+/** Dialog 透传；class/style 在模板单独合并，避免被 rest 冲掉头部主题色 */
 
 const bodyStyle = computed(() => ({
   maxHeight: toCssSize(props.maxHeight ?? props.config?.maxHeight ?? '70vh'),
@@ -162,6 +205,8 @@ async function validate() {
 }
 
 async function handleConfirm() {
+  if (props.readonly)
+    return
   if (hasForm.value) {
     const valid = await validate()
     if (!valid)
@@ -240,7 +285,13 @@ defineExpose({
               :fields="section.fields"
               :config="section.config"
               compact
-              v-bind="section.formProps ?? {}"
+              v-bind="{
+                ...(section.formProps ?? {}),
+                // Select/Switch/TreeSelect 等只认 disabled；配 disabledHideBorder 走只读展示风
+                ...(readonly
+                  ? { readonly: true, disabled: true, disabledHideBorder: true }
+                  : {}),
+              }"
             />
           </div>
         </NForm>
@@ -289,7 +340,12 @@ defineExpose({
         <NButton @click="handleCancel">
           {{ cancelText }}
         </NButton>
-        <NButton type="primary" :loading="loading" @click="handleConfirm">
+        <NButton
+          v-if="showConfirm"
+          type="primary"
+          :loading="loading"
+          @click="handleConfirm"
+        >
           {{ confirmText }}
         </NButton>
       </NSpace>
